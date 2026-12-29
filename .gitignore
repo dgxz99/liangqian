@@ -17,6 +17,7 @@ application-local.yml
 application-dev.yml
 
 # Flutter / Dart
+app/.fvm/
 app/.dart_tool/
 app/.packages
 app/build/
@@ -29,9 +30,9 @@ app/.flutter-plugins-dependencies
 scripts/
 
 # Runtime / Local storage / Env
-storage/
-data/
-logs/
+/storage/
+/data/
+/logs/
 *.log
 .env
 .env.local
