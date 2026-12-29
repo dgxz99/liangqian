@@ -1,0 +1,28 @@
+# 两钱（LIANGQIAN）本地开发环境依赖（PostgreSQL 17，支持同容器复用多项目建库）
+# 启动：docker compose -f deploy/docker-compose.dev.yml up -d --wait
+# 停止：docker compose -f deploy/docker-compose.dev.yml down
+# 连库：docker compose -f deploy/docker-compose.dev.yml exec postgres psql -U root -d liangqian
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: pgsql
+    restart: unless-stopped
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: "${PG_DB:-liangqian}"
+      POSTGRES_USER: "${PG_USER:-root}"
+      POSTGRES_PASSWORD: "${PG_PASSWORD:-123}"
+      TZ: "Asia/Shanghai"
+    volumes:
+      - pgsql-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-root} -d ${PG_DB:-liangqian}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgsql-data:
+    name: pgsql-data
