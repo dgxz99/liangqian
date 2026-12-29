@@ -1,0 +1,37 @@
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+application-local.yml
+application-dev.yml
+
+# Flutter / Dart
+app/.dart_tool/
+app/.packages
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+*.g.dart
+*.freezed.dart
+
+# Local private scripts & migration data (never commit)
+scripts/
+
+# Runtime / Local storage / Env
+storage/
+data/
+logs/
+*.log
+.env
+.env.local

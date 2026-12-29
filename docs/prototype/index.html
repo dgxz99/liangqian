@@ -1,0 +1,2422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>两钱（LIANGQIAN）· 现代轻磨砂交互原型</title>
+<style>
+  :root {
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "DIN Alternate", "PingFang SC", sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-ui);
+    line-height: 1.4;
+  }
+
+  .stage {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 8px;
+  }
+
+  /* 外部调试条 */
+  .debug-bar {
+    width: 100%;
+    background: var(--card, #f8fafc);
+    color: var(--foreground, #0f172a);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: var(--radius, 12px);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .debug-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .debug-label {
+    color: var(--muted-foreground, #64748b);
+    font-weight: 600;
+    min-width: 58px;
+  }
+
+  .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .dbg-btn {
+    border: 1px solid var(--border, #cbd5e1);
+    background: transparent;
+    color: var(--foreground, #334155);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+
+  .dbg-btn:hover { border-color: var(--primary, #2563eb); }
+
+  .dbg-btn.active {
+    background: var(--primary, #2563eb);
+    color: var(--primary-foreground, #ffffff);
+    border-color: var(--primary, #2563eb);
+    font-weight: 600;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  }
+
+  /* 手机外壳 */
+  .phone-shell {
+    width: 390px;
+    max-width: 100%;
+    height: 812px;
+    border-radius: 38px;
+    padding: 10px;
+    background: #181a1f;
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.25), inset 0 0 0 1px rgba(255,255,255,0.12);
+    position: relative;
+  }
+
+  /* 锁定：现代轻磨砂（悬浮玻璃）浅色 Token */
+  .phone-screen {
+    --app-bg: #EEF2F9;
+    --app-card: rgba(255, 255, 255, 0.80);
+    --app-card-solid: #FFFFFF;
+    --app-card-sub: rgba(255, 255, 255, 0.56);
+    --app-elevated: rgba(255, 255, 255, 0.94);
+    --app-text: #16181D;
+    --app-text-2: #5F6775;
+    --app-text-3: #929AA8;
+    --app-divider: rgba(15, 23, 42, 0.07);
+    --app-border: rgba(255, 255, 255, 0.78);
+    --app-stroke: rgba(15, 23, 42, 0.08);
+    --app-accent: #2563EB;
+    --app-accent-soft: rgba(37, 99, 235, 0.12);
+    --app-accent-text: #FFFFFF;
+    --app-expense: #16181D;
+    --app-income: #16A34A;
+    --app-danger: #E11D48;
+    --app-warn: #D97706;
+    --app-kb-bg: rgba(238, 242, 249, 0.92);
+    --app-kb-key: rgba(255, 255, 255, 0.94);
+    --app-kb-key-alt: rgba(226, 232, 240, 0.82);
+    --app-sheet-backdrop: rgba(15, 23, 42, 0.42);
+    --app-shadow: 0 8px 24px rgba(15, 23, 42, 0.055);
+
+    width: 100%;
+    height: 100%;
+    border-radius: 29px;
+    background:
+      radial-gradient(circle at 12% 6%, var(--app-accent-soft) 0%, transparent 46%),
+      radial-gradient(circle at 88% 18%, rgba(167, 139, 250, 0.14) 0%, transparent 42%),
+      radial-gradient(circle at 50% 96%, var(--app-accent-soft) 0%, transparent 45%),
+      #EEF2F9;
+    color: var(--app-text);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 现代轻磨砂 · 深色模式 Token */
+  .phone-screen[data-mode="dark"] {
+    --app-bg: #0C0E14;
+    --app-card: rgba(28, 32, 42, 0.74);
+    --app-card-solid: #1B1F2A;
+    --app-card-sub: rgba(38, 44, 58, 0.62);
+    --app-elevated: rgba(24, 28, 38, 0.95);
+    --app-text: #F2F4F8;
+    --app-text-2: #9CA3AF;
+    --app-text-3: #6B7280;
+    --app-divider: rgba(255, 255, 255, 0.075);
+    --app-border: rgba(255, 255, 255, 0.095);
+    --app-stroke: rgba(255, 255, 255, 0.10);
+    --app-expense: #F2F4F8;
+    --app-income: #4ADE80;
+    --app-danger: #FB7185;
+    --app-warn: #FBBF24;
+    --app-kb-bg: rgba(18, 21, 29, 0.94);
+    --app-kb-key: rgba(36, 41, 53, 0.95);
+    --app-kb-key-alt: rgba(48, 55, 71, 0.9);
+    --app-sheet-backdrop: rgba(0, 0, 0, 0.68);
+    --app-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    background:
+      radial-gradient(circle at 14% 8%, var(--app-accent-soft) 0%, transparent 48%),
+      radial-gradient(circle at 88% 22%, rgba(139, 92, 246, 0.16) 0%, transparent 44%),
+      radial-gradient(circle at 50% 95%, var(--app-accent-soft) 0%, transparent 48%),
+      #0C0E14;
+  }
+
+  /* 4 套强调色 */
+  .phone-screen[data-accent="blue"] { --app-accent: #2563EB; --app-accent-soft: rgba(37,99,235,0.13); --app-accent-text: #FFFFFF; }
+  .phone-screen[data-mode="dark"][data-accent="blue"] { --app-accent: #4F83FF; --app-accent-soft: rgba(79,131,255,0.19); }
+
+  .phone-screen[data-accent="amber"] { --app-accent: #C7882B; --app-accent-soft: rgba(199,136,43,0.14); --app-accent-text: #FFFFFF; }
+  .phone-screen[data-mode="dark"][data-accent="amber"] { --app-accent: #E2A84B; --app-accent-soft: rgba(226,168,75,0.19); --app-accent-text: #1A1308; }
+
+  .phone-screen[data-accent="teal"] { --app-accent: #0D9488; --app-accent-soft: rgba(13,148,136,0.13); --app-accent-text: #FFFFFF; }
+  .phone-screen[data-mode="dark"][data-accent="teal"] { --app-accent: #2DD4BF; --app-accent-soft: rgba(45,212,191,0.18); --app-accent-text: #06211E; }
+
+  .phone-screen[data-accent="charcoal"] { --app-accent: #1F2937; --app-accent-soft: rgba(31,41,55,0.10); --app-accent-text: #FFFFFF; }
+  .phone-screen[data-mode="dark"][data-accent="charcoal"] { --app-accent: #E5E7EB; --app-accent-soft: rgba(229,231,235,0.15); --app-accent-text: #111317; }
+
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+  .glass {
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  /* 状态栏 */
+  .status-bar {
+    height: 36px;
+    padding: 8px 20px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--app-text);
+    flex-shrink: 0;
+  }
+  .status-pill { width: 78px; height: 20px; background: #0d0e11; border-radius: 999px; }
+  .status-icons { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+
+  /* 顶栏（极简无同步噪点） */
+  .top-bar {
+    height: 48px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .book-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px 5px 6px;
+    border-radius: 999px;
+    background: var(--app-card);
+    border: 1px solid var(--app-border);
+    color: var(--app-text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--app-shadow);
+    font-family: inherit;
+  }
+
+  .book-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .book-tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--app-accent-soft);
+    color: var(--app-accent);
+  }
+
+  .top-actions { display: flex; align-items: center; gap: 9px; }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--app-border);
+    background: var(--app-card);
+    color: var(--app-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--app-shadow);
+  }
+
+  .avatar-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid var(--app-border);
+    background: var(--app-accent-soft);
+    color: var(--app-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: var(--app-shadow);
+  }
+
+  /* 滚动区 */
+  .main-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 16px 96px;
+    scrollbar-width: none;
+  }
+  .main-scroll::-webkit-scrollbar { display: none; }
+  .main-scroll.no-float { padding-bottom: 24px; }
+
+  /* 月份切换栏 */
+  .month-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .month-nav { display: inline-flex; align-items: center; gap: 4px; }
+  .month-arrow {
+    width: 28px; height: 28px; border-radius: 8px; border: none;
+    background: transparent; color: var(--app-text-2); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .month-arrow:hover { background: var(--app-card); color: var(--app-text); }
+  .month-title { font-size: 15px; font-weight: 700; color: var(--app-text); min-width: 88px; text-align: center; }
+
+  .scope-pills {
+    display: inline-flex;
+    background: var(--app-card);
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    padding: 2px;
+  }
+  .scope-pill {
+    border: none;
+    background: transparent;
+    color: var(--app-text-2);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .scope-pill.active { background: var(--app-accent); color: var(--app-accent-text); }
+
+  /* 卡片通用 */
+  .card {
+    background: var(--app-card);
+    border-radius: 20px;
+    border: 1px solid var(--app-border);
+    box-shadow: var(--app-shadow);
+  }
+
+  /* 月度汇总卡 */
+  .summary-card { padding: 16px 18px 14px; margin-bottom: 14px; }
+  .summary-label { font-size: 12px; color: var(--app-text-2); display: flex; align-items: center; justify-content: space-between; }
+  .summary-main-amt { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; margin: 2px 0 11px; color: var(--app-text); }
+  .summary-sub-row { display: flex; gap: 22px; padding-bottom: 11px; border-bottom: 1px solid var(--app-divider); }
+  .summary-sub-item { display: flex; flex-direction: column; gap: 2px; }
+  .summary-sub-k { font-size: 11px; color: var(--app-text-3); }
+  .summary-sub-v { font-size: 14px; font-weight: 700; color: var(--app-text); }
+  .summary-sub-v.inc { color: var(--app-income); }
+
+  .budget-strip { margin-top: 11px; cursor: pointer; }
+  .budget-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--app-text-2); margin-bottom: 6px; }
+  .budget-track { height: 6px; border-radius: 999px; background: var(--app-divider); overflow: hidden; }
+  .budget-fill { height: 100%; border-radius: 999px; background: var(--app-accent); transition: width 0.25s ease; }
+  .budget-fill.warn { background: var(--app-warn); }
+  .budget-fill.over { background: var(--app-danger); }
+
+  /* 按日分组 */
+  .day-group { margin-bottom: 14px; }
+  .day-header { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 7px; font-size: 12px; color: var(--app-text-3); }
+  .day-date { font-weight: 600; color: var(--app-text-2); }
+  .bill-list-card { overflow: hidden; border-radius: 18px; }
+
+  .bill-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+  .bill-row + .bill-row { border-top: 1px solid var(--app-divider); }
+  .bill-row:hover { background: var(--app-card-sub); }
+
+  .cat-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 17px;
+  }
+
+  .bill-mid { flex: 1; min-width: 0; }
+  .bill-title-row { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; color: var(--app-text); }
+  .bill-merchant { color: var(--app-text-2); font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bill-meta {
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: var(--app-text-3);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .bill-meta-text { overflow: hidden; text-overflow: ellipsis; }
+
+  .pay-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .pay-dot-icon {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .photo-mini-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 5px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--app-accent-soft);
+    color: var(--app-accent);
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .member-pill {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--app-card-sub);
+    border: 1px solid var(--app-stroke);
+    color: var(--app-text-2);
+    flex-shrink: 0;
+  }
+
+  .bill-right { text-align: right; flex-shrink: 0; }
+  .bill-amt { font-size: 15px; font-weight: 700; color: var(--app-expense); }
+  .bill-amt.inc { color: var(--app-income); }
+  .bill-time { font-size: 11px; color: var(--app-text-3); margin-top: 1px; }
+
+  /* 悬浮毛玻璃胶囊底栏 */
+  .bottom-nav {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 14px;
+    height: 62px;
+    padding: 0 18px;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, 0.74);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+  }
+
+  .phone-screen[data-mode="dark"] .bottom-nav {
+    background: rgba(28, 32, 42, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  }
+
+  .nav-item {
+    width: 78px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: none;
+    background: transparent;
+    color: var(--app-text-3);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .nav-item.active { color: var(--app-accent); }
+
+  .nav-add-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: var(--app-accent);
+    color: var(--app-accent-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.30);
+    transition: transform 0.12s ease;
+  }
+  .nav-add-btn:active { transform: scale(0.93); }
+
+  /* 覆盖页 */
+  .overlay-page {
+    position: absolute;
+    inset: 0;
+    background: var(--app-bg);
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+  }
+  .overlay-page.open { display: flex; }
+
+  .phone-screen[data-mode="light"] .overlay-page {
+    background:
+      radial-gradient(circle at 12% 6%, var(--app-accent-soft) 0%, transparent 46%),
+      #EEF2F9;
+  }
+  .phone-screen[data-mode="dark"] .overlay-page {
+    background:
+      radial-gradient(circle at 14% 8%, var(--app-accent-soft) 0%, transparent 48%),
+      #0C0E14;
+  }
+
+  .sub-header {
+    height: 48px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .text-btn {
+    border: none;
+    background: transparent;
+    color: var(--app-text-2);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 8px;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .seg-switch {
+    display: inline-flex;
+    background: var(--app-card);
+    border: 1px solid var(--app-border);
+    border-radius: 12px;
+    padding: 3px;
+  }
+  .seg-btn {
+    border: none; background: transparent; color: var(--app-text-2);
+    font-size: 13px; font-weight: 700; padding: 5px 15px; border-radius: 9px;
+    cursor: pointer; font-family: inherit;
+  }
+  .seg-btn.active { background: var(--app-accent); color: var(--app-accent-text); }
+
+  /* 记一笔：5列分类网格 */
+  .cat-grid-wrap { flex: 1; overflow-y: auto; padding: 6px 14px 8px; scrollbar-width: none; }
+  .cat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; }
+  .cat-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    cursor: pointer; border: none; background: transparent; padding: 3px 0; font-family: inherit;
+  }
+  .cat-circle {
+    width: 44px; height: 44px; border-radius: 15px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 19px; transition: all 0.14s ease; border: 2px solid transparent;
+  }
+  .cat-cell.selected .cat-circle {
+    border-color: var(--app-accent);
+    transform: scale(1.06);
+    box-shadow: 0 4px 12px var(--app-accent-soft);
+  }
+  .cat-name { font-size: 11px; color: var(--app-text-2); font-weight: 500; }
+  .cat-cell.selected .cat-name { color: var(--app-accent); font-weight: 700; }
+
+  /* 记一笔底部工具区 + 缩略图条 + 键盘 */
+  .entry-dock {
+    background: var(--app-kb-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--app-border);
+    padding: 8px 12px 14px;
+    flex-shrink: 0;
+  }
+
+  .entry-photo-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px 8px;
+    overflow-x: auto;
+  }
+
+  .entry-thumb-item {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    position: relative;
+    flex-shrink: 0;
+    border: 1px solid var(--app-stroke);
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--app-card-solid);
+  }
+  .entry-thumb-del {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(15,23,42,0.72);
+    color: #fff;
+    font-size: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .entry-amount-bar { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px 8px; }
+  .entry-expr { font-size: 12px; color: var(--app-text-3); min-height: 15px; }
+  .entry-amount-val { font-size: 27px; font-weight: 800; color: var(--app-text); }
+
+  .entry-toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; }
+
+  .tool-chip {
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 10px;
+    border: 1px solid var(--app-stroke);
+    background: var(--app-card-solid);
+    color: var(--app-text);
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+  .tool-chip.active { border-color: var(--app-accent); color: var(--app-accent); background: var(--app-accent-soft); }
+
+  .remark-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid var(--app-stroke);
+    background: var(--app-card-solid);
+    color: var(--app-text);
+    padding: 0 10px;
+    font-size: 12px;
+    outline: none;
+    font-family: inherit;
+  }
+  .remark-input:focus { border-color: var(--app-accent); }
+
+  .kb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .kb-key {
+    height: 45px;
+    border-radius: 12px;
+    border: none;
+    background: var(--app-kb-key);
+    color: var(--app-text);
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-num);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .kb-key:active { opacity: 0.78; transform: scale(0.97); }
+  .kb-key.alt { background: var(--app-kb-key-alt); font-size: 16px; }
+  .kb-key.again { background: var(--app-accent-soft); color: var(--app-accent); font-size: 12.5px; font-family: var(--font-ui); }
+  .kb-key.done { background: var(--app-accent); color: var(--app-accent-text); font-size: 15px; font-family: var(--font-ui); }
+
+  /* 统计页 */
+  .stat-card { padding: 15px 16px; margin-bottom: 12px; }
+  .stat-card-title { font-size: 13px; font-weight: 700; color: var(--app-text); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .stat-kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .kpi-box { background: var(--app-card-sub); border-radius: 12px; padding: 10px; border: 1px solid var(--app-divider); }
+  .kpi-k { font-size: 11px; color: var(--app-text-3); }
+  .kpi-v { font-size: 15px; font-weight: 800; color: var(--app-text); margin-top: 3px; }
+  .donut-wrap { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .rank-item { display: flex; align-items: center; gap: 10px; padding: 9px 4px; cursor: pointer; border-radius: 10px; }
+  .rank-item:hover { background: var(--app-card-sub); }
+  .rank-item + .rank-item { border-top: 1px solid var(--app-divider); }
+  .rank-bar-bg { height: 5px; border-radius: 999px; background: var(--app-divider); margin-top: 5px; overflow: hidden; }
+  .rank-bar-fg { height: 100%; border-radius: 999px; }
+
+  /* 底部抽屉 */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--app-sheet-backdrop);
+    z-index: 45;
+    display: none;
+    align-items: flex-end;
+  }
+  .sheet-backdrop.open { display: flex; }
+
+  .sheet-panel {
+    width: 100%;
+    background: var(--app-elevated);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border-top: 1px solid var(--app-border);
+    border-radius: 24px 24px 0 0;
+    padding: 10px 18px 22px;
+    max-height: 640px;
+    overflow-y: auto;
+  }
+
+  .sheet-handle { width: 38px; height: 4px; border-radius: 999px; background: var(--app-divider); margin: 0 auto 14px; }
+  .detail-kv { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--app-divider); font-size: 13px; }
+  .detail-k { color: var(--app-text-3); }
+  .detail-v { color: var(--app-text); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+
+  /* 图片附件画廊 & 灯箱 */
+  .gallery-row { display: flex; gap: 10px; overflow-x: auto; padding: 10px 0 4px; }
+  .gallery-card {
+    width: 88px;
+    height: 104px;
+    border-radius: 14px;
+    border: 1px solid var(--app-stroke);
+    background: var(--app-card-solid);
+    overflow: hidden;
+    flex-shrink: 0;
+    cursor: pointer;
+    position: relative;
+    box-shadow: var(--app-shadow);
+  }
+  .gallery-caption {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 3px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    background: rgba(15, 23, 42, 0.68);
+    color: #fff;
+    text-align: center;
+  }
+
+  .lightbox {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 10, 14, 0.92);
+    z-index: 70;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    color: #fff;
+  }
+  .lightbox.open { display: flex; }
+
+  /* 日历组件 */
+  .cal-quick { display: flex; gap: 8px; margin-bottom: 12px; }
+  .cal-quick-btn {
+    flex: 1; height: 32px; border-radius: 10px; border: 1px solid var(--app-stroke);
+    background: var(--app-card-solid); color: var(--app-text); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .cal-quick-btn.active { background: var(--app-accent); color: var(--app-accent-text); border-color: var(--app-accent); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-bottom: 12px; }
+  .cal-dow { font-size: 11px; color: var(--app-text-3); padding-bottom: 4px; }
+  .cal-day {
+    height: 34px; border-radius: 10px; border: none; background: transparent;
+    color: var(--app-text); font-size: 13px; font-weight: 600; cursor: pointer; font-family: var(--font-num);
+  }
+  .cal-day:hover { background: var(--app-card-sub); }
+  .cal-day.selected { background: var(--app-accent); color: var(--app-accent-text); }
+
+  /* 支付方式选择网格 */
+  .pay-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 12px; }
+  .pay-option {
+    display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+    border-radius: 14px; border: 1.5px solid var(--app-stroke);
+    background: var(--app-card-solid); color: var(--app-text); cursor: pointer; font-family: inherit;
+  }
+  .pay-option.active { border-color: var(--app-accent); background: var(--app-accent-soft); }
+
+  /* 账本与成员管理 */
+  .book-card-item {
+    display: flex; align-items: center; gap: 12px; padding: 12px;
+    border-radius: 16px; border: 1.5px solid var(--app-border);
+    background: var(--app-card); margin-bottom: 10px; cursor: pointer;
+  }
+  .book-card-item.active { border-color: var(--app-accent); background: var(--app-accent-soft); }
+  .book-cover {
+    width: 46px; height: 54px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 18px; font-weight: 800; flex-shrink: 0;
+  }
+
+  .role-badge {
+    font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    background: var(--app-accent-soft); color: var(--app-accent);
+  }
+  .role-badge.muted { background: var(--app-divider); color: var(--app-text-3); }
+
+  .member-row {
+    display: flex; align-items: center; gap: 11px; padding: 12px 14px;
+  }
+  .member-row + .member-row { border-top: 1px solid var(--app-divider); }
+
+  .qr-box {
+    background: var(--app-card-solid);
+    border: 1px solid var(--app-stroke);
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  /* 列表菜单 */
+  .profile-card { padding: 16px; display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .profile-avatar-lg {
+    width: 54px; height: 54px; border-radius: 18px;
+    background: var(--app-accent-soft); color: var(--app-accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 800; flex-shrink: 0;
+  }
+  .menu-group { overflow: hidden; margin-bottom: 12px; border-radius: 18px; }
+  .menu-row {
+    padding: 13px 16px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 13.5px; color: var(--app-text); cursor: pointer;
+  }
+  .menu-row + .menu-row { border-top: 1px solid var(--app-divider); }
+  .menu-row:hover { background: var(--app-card-sub); }
+  .menu-sub { font-size: 12px; color: var(--app-text-3); }
+
+  .primary-btn {
+    width: 100%; height: 44px; border-radius: 14px; border: none;
+    background: var(--app-accent); color: var(--app-accent-text);
+    font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .secondary-btn {
+    width: 100%; height: 42px; border-radius: 14px; border: 1px solid var(--app-stroke);
+    background: var(--app-card-solid); color: var(--app-text);
+    font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 16px; right: 16px; bottom: 86px;
+    background: rgba(24, 28, 36, 0.94); color: #F9FAFB;
+    padding: 10px 14px; border-radius: 14px; font-size: 12.5px;
+    display: none; align-items: center; justify-content: space-between;
+    z-index: 80; box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+  }
+  .toast.show { display: flex; }
+  .toast-undo { border: none; background: transparent; color: #60A5FA; font-weight: 700; cursor: pointer; font-size: 12.5px; font-family: inherit; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--app-text-3); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <!-- 外部调试条（聚焦现代轻磨砂单一风格） -->
+  <div class="debug-bar">
+    <div class="debug-row">
+      <span class="debug-label">外观模式</span>
+      <div class="chip-group" id="dbg-mode">
+        <button class="dbg-btn active" data-mode="light">浅色 Light</button>
+        <button class="dbg-btn" data-mode="dark">深色 Dark</button>
+      </div>
+      <span class="debug-label" style="margin-left:8px;">强调色</span>
+      <div class="chip-group" id="dbg-accent">
+        <button class="dbg-btn active" data-accent="teal"><span class="swatch" style="background:#0D9488"></span>海盐青瓷</button>
+        <button class="dbg-btn" data-accent="blue"><span class="swatch" style="background:#2563EB"></span>清爽蓝</button>
+        <button class="dbg-btn" data-accent="amber"><span class="swatch" style="background:#C7882B"></span>柔和琥珀</button>
+        <button class="dbg-btn" data-accent="charcoal"><span class="swatch" style="background:#1F2937"></span>极简炭黑</button>
+      </div>
+    </div>
+    <div class="debug-row">
+      <span class="debug-label">快捷直达</span>
+      <div class="chip-group" id="dbg-jump">
+        <button class="dbg-btn" data-jump="home">明细首页</button>
+        <button class="dbg-btn" data-jump="entry">记一笔(日历/图标支付/图片)</button>
+        <button class="dbg-btn" data-jump="books">账本管理与新建</button>
+        <button class="dbg-btn" data-jump="members">共享成员与邀请</button>
+        <button class="dbg-btn" data-jump="stats">本地统计</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手机交互预览框 -->
+  <div class="phone-shell">
+    <div class="phone-screen" id="phone" data-mode="light" data-accent="teal">
+      <!-- 状态栏 -->
+      <div class="status-bar">
+        <span class="num">11:39</span>
+        <div class="status-pill"></div>
+        <div class="status-icons"><span>5G</span><span>94%</span></div>
+      </div>
+
+      <!-- 极简顶栏（零同步状态噪点） -->
+      <div class="top-bar">
+        <button class="book-pill glass" id="btn-open-books">
+          <span class="book-dot" id="top-book-dot" style="background:linear-gradient(135deg,#2563EB,#60A5FA)">日</span>
+          <span id="top-book-name">日常账本</span>
+          <span class="book-tag" id="top-book-tag" style="display:none">共享</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+
+        <div class="top-actions">
+          <button class="icon-btn glass" id="btn-open-search" title="本地搜索筛选">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <button class="avatar-btn glass" id="btn-open-profile" title="我的">林</button>
+        </div>
+      </div>
+
+      <!-- 主滚动区 -->
+      <div class="main-scroll" id="main-scroll"></div>
+
+      <!-- 悬浮毛玻璃胶囊底栏 -->
+      <div class="bottom-nav">
+        <button class="nav-item active" id="tab-bills">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M5 4h14v16l-3-2-4 2-4-2-3 2V4z"/><path d="M9 9h6M9 13h4"/></svg>
+          <span>明细</span>
+        </button>
+        <button class="nav-add-btn" id="btn-quick-add" title="记一笔">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button class="nav-item" id="tab-stats">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M21 12h-9V3a9 9 0 0 1 9 9z"/></svg>
+          <span>统计</span>
+        </button>
+      </div>
+
+      <!-- 覆盖页 1：记一笔 -->
+      <div class="overlay-page" id="page-entry">
+        <div class="status-bar"><span class="num">11:39</span><div class="status-pill"></div><div class="status-icons"><span>5G</span><span>94%</span></div></div>
+        <div class="sub-header">
+          <button class="text-btn" id="entry-cancel">取消</button>
+          <div class="seg-switch glass">
+            <button class="seg-btn active" id="entry-type-exp">支出</button>
+            <button class="seg-btn" id="entry-type-inc">收入</button>
+          </div>
+          <button class="text-btn" id="entry-book-label" style="font-size:12.5px;color:var(--app-accent)">日常账本</button>
+        </div>
+
+        <div class="cat-grid-wrap">
+          <div class="cat-grid" id="entry-cat-grid"></div>
+        </div>
+
+        <div class="entry-dock">
+          <!-- 图片缩略图条（有图时才浮现，零占平时空间） -->
+          <div class="entry-photo-strip" id="entry-photo-strip" style="display:none"></div>
+
+          <div class="entry-amount-bar">
+            <div>
+              <div class="entry-expr num" id="entry-expr"></div>
+              <div style="font-size:11.5px;color:var(--app-text-2)" id="entry-selected-hint">餐饮 · 支出</div>
+            </div>
+            <div class="entry-amount-val num" id="entry-amount-val">¥ 0.00</div>
+          </div>
+
+          <div class="entry-toolbar">
+            <button class="tool-chip" id="entry-date-btn"></button>
+            <button class="tool-chip" id="entry-pay-btn"></button>
+            <input class="remark-input" id="entry-remark" placeholder="写备注..." />
+            <button class="tool-chip" id="entry-photo-btn" title="添加小票图片"></button>
+          </div>
+
+          <div class="kb-grid" id="entry-kb">
+            <button class="kb-key" data-k="7">7</button>
+            <button class="kb-key" data-k="8">8</button>
+            <button class="kb-key" data-k="9">9</button>
+            <button class="kb-key alt" data-k="del">⌫</button>
+            <button class="kb-key" data-k="4">4</button>
+            <button class="kb-key" data-k="5">5</button>
+            <button class="kb-key" data-k="6">6</button>
+            <button class="kb-key alt" data-k="+">+</button>
+            <button class="kb-key" data-k="1">1</button>
+            <button class="kb-key" data-k="2">2</button>
+            <button class="kb-key" data-k="3">3</button>
+            <button class="kb-key alt" data-k="-">−</button>
+            <button class="kb-key" data-k=".">.</button>
+            <button class="kb-key" data-k="0">0</button>
+            <button class="kb-key again" data-k="again">再记一笔</button>
+            <button class="kb-key done" data-k="done">完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 覆盖页 2：账本管理页 -->
+      <div class="overlay-page" id="page-books">
+        <div class="status-bar"><span class="num">11:39</span><div class="status-pill"></div><div class="status-icons"><span>5G</span><span>94%</span></div></div>
+        <div class="sub-header">
+          <button class="text-btn" id="books-back">← 返回</button>
+          <span style="font-weight:700;font-size:15px">账本管理</span>
+          <button class="text-btn" id="books-create-btn" style="color:var(--app-accent)">+ 新建</button>
+        </div>
+        <div class="main-scroll no-float" id="books-body"></div>
+      </div>
+
+      <!-- 覆盖页 3：共享账本成员管理页 -->
+      <div class="overlay-page" id="page-members">
+        <div class="status-bar"><span class="num">11:39</span><div class="status-pill"></div><div class="status-icons"><span>5G</span><span>94%</span></div></div>
+        <div class="sub-header">
+          <button class="text-btn" id="members-back">← 账本</button>
+          <span style="font-weight:700;font-size:15px" id="members-title">成员管理</span>
+          <button class="text-btn" id="members-invite-btn" style="color:var(--app-accent)">+ 邀请</button>
+        </div>
+        <div class="main-scroll no-float" id="members-body"></div>
+      </div>
+
+      <!-- 覆盖页 4：邀请成员页 -->
+      <div class="overlay-page" id="page-invite">
+        <div class="status-bar"><span class="num">11:39</span><div class="status-pill"></div><div class="status-icons"><span>5G</span><span>94%</span></div></div>
+        <div class="sub-header">
+          <button class="text-btn" id="invite-back">← 成员</button>
+          <span style="font-weight:700;font-size:15px">邀请加入账本</span>
+          <span style="width:48px"></span>
+        </div>
+        <div class="main-scroll no-float" id="invite-body"></div>
+      </div>
+
+      <!-- 覆盖页 5：我的 -->
+      <div class="overlay-page" id="page-profile">
+        <div class="status-bar"><span class="num">11:39</span><div class="status-pill"></div><div class="status-icons"><span>5G</span><span>94%</span></div></div>
+        <div class="sub-header">
+          <button class="text-btn" id="profile-back">← 返回</button>
+          <span style="font-weight:700;font-size:15px">我的</span>
+          <span style="width:48px"></span>
+        </div>
+        <div class="main-scroll no-float" id="profile-body"></div>
+      </div>
+
+      <!-- 覆盖页 6：搜索 -->
+      <div class="overlay-page" id="page-search">
+        <div class="status-bar"><span class="num">11:39</span><div class="status-pill"></div><div class="status-icons"><span>5G</span><span>94%</span></div></div>
+        <div class="sub-header" style="gap:8px">
+          <input class="remark-input" id="search-input" style="height:36px;font-size:13px" placeholder="搜索备注、商户、分类..." />
+          <button class="text-btn" id="search-close">取消</button>
+        </div>
+        <div style="padding:0 14px 8px;display:flex;gap:6px;flex-wrap:wrap" id="search-filters"></div>
+        <div class="main-scroll no-float" id="search-results"></div>
+      </div>
+
+      <!-- 覆盖页 7：统计分类下钻 -->
+      <div class="overlay-page" id="page-drill">
+        <div class="status-bar"><span class="num">11:39</span><div class="status-pill"></div><div class="status-icons"><span>5G</span><span>94%</span></div></div>
+        <div class="sub-header">
+          <button class="text-btn" id="drill-back">← 统计</button>
+          <span style="font-weight:700;font-size:15px" id="drill-title">分类明细</span>
+          <span style="width:48px"></span>
+        </div>
+        <div class="main-scroll no-float" id="drill-body"></div>
+      </div>
+
+      <!-- 通用底部抽屉（详情/账本快切/日历/支付方式/新建账本/选图） -->
+      <div class="sheet-backdrop" id="sheet-backdrop">
+        <div class="sheet-panel" id="sheet-panel"></div>
+      </div>
+
+      <!-- 图片全屏灯箱预览 -->
+      <div class="lightbox" id="lightbox">
+        <div id="lightbox-content" style="width:280px"></div>
+        <button class="secondary-btn" id="lightbox-close" style="width:140px;margin-top:18px;background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.2)">关闭预览</button>
+      </div>
+
+      <!-- Toast -->
+      <div class="toast" id="toast">
+        <span id="toast-msg"></span>
+        <button class="toast-undo" id="toast-undo" style="display:none">撤销</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const COLOR_MAP = {
+    orange:  { lightBg: '#FFF3E6', lightFg: '#EA580C', darkBg: 'rgba(251,146,60,0.18)',  darkFg: '#FB923C' },
+    blue:    { lightBg: '#EFF6FF', lightFg: '#2563EB', darkBg: 'rgba(96,165,250,0.18)',  darkFg: '#60A5FA' },
+    rose:    { lightBg: '#FFF1F2', lightFg: '#E11D48', darkBg: 'rgba(251,113,133,0.18)', darkFg: '#FB7185' },
+    emerald: { lightBg: '#ECFDF5', lightFg: '#059669', darkBg: 'rgba(52,211,153,0.18)',  darkFg: '#34D399' },
+    violet:  { lightBg: '#F5F3FF', lightFg: '#7C3AED', darkBg: 'rgba(167,139,250,0.18)', darkFg: '#A78BFA' },
+    amber:   { lightBg: '#FFFBEB', lightFg: '#D97706', darkBg: 'rgba(251,191,36,0.18)',  darkFg: '#FBBF24' },
+    teal:    { lightBg: '#F0FDFA', lightFg: '#0D9488', darkBg: 'rgba(45,212,191,0.18)',  darkFg: '#2DD4BF' },
+    slate:   { lightBg: '#F1F5F9', lightFg: '#475569', darkBg: 'rgba(148,163,184,0.18)', darkFg: '#94A3B8' }
+  };
+
+  // 带专属品牌/语义色标的支付方式
+  const PAY_METHODS = [
+    { id: 'pm_wx',   name: '微信',   short: '微', color: '#07C160', desc: '零钱 / 微信支付' },
+    { id: 'pm_ali',  name: '支付宝', short: '支', color: '#1677FF', desc: '余额宝 / 支付宝' },
+    { id: 'pm_cmb',  name: '招行卡', short: '卡', color: '#DC2626', desc: '储蓄卡 / 信用卡' },
+    { id: 'pm_hb',   name: '花呗',   short: '呗', color: '#0EA5E9', desc: '信用分期消费' },
+    { id: 'pm_cash', name: '现金',   short: '现', color: '#D97706', desc: '纸币零钱' }
+  ];
+
+  // 模拟小票/凭证图片资源（纯 SVG，零外链）
+  const SAMPLE_PHOTOS = [
+    { id: 'p_dinner', title: '餐饮小票', merchant: '太二酸菜鱼', amount: '¥68.00', bg: '#FFF7ED', fg: '#C2410C', lines: ['老坛子酸菜鱼(小)  58.00', '米饭 x2            6.00', '纸巾/茶位          4.00', '----------------------', '实付(支付宝)     68.00'] },
+    { id: 'p_cloth',  title: '购物小票', merchant: '优衣库 UNIQLO', amount: '¥299.00', bg: '#FEF2F2', fg: '#B91C1C', lines: ['男装摇粒绒外套   299.00', '尺码: L  颜色: 深灰', '----------------------', '实付(招行卡)    299.00'] },
+    { id: 'p_coffee', title: '咖啡电子单', merchant: '瑞幸咖啡', amount: '¥32.50', bg: '#EFF6FF', fg: '#1D4ED8', lines: ['生椰拿铁(冰/少甜) 19.50', '火腿芝士吐司      13.00', '取餐号: A108', '----------------------', '实付(微信)       32.50'] },
+    { id: 'p_sam',    title: '商超长小票', merchant: '山姆会员商店', amount: '¥268.00', bg: '#ECFDF5', fg: '#047857', lines: ['澳洲谷饲肥牛卷   129.00', '鲜鸡蛋 30枚       29.90', '鲜牛奶 2L x2      45.80', '车厘子 1kg        63.30', '实付(微信)      268.00'] }
+  ];
+
+  const CATEGORIES = {
+    expense: [
+      { id: 'c_food',    name: '餐饮', icon: '🍜', color: 'orange' },
+      { id: 'c_coffee',  name: '饮品', icon: '☕', color: 'amber' },
+      { id: 'c_trans',   name: '交通', icon: '🚇', color: 'blue' },
+      { id: 'c_shop',    name: '购物', icon: '🛍️', color: 'rose' },
+      { id: 'c_daily',   name: '日用', icon: '🧴', color: 'teal' },
+      { id: 'c_fruit',   name: '买菜', icon: '🥬', color: 'emerald' },
+      { id: 'c_home',    name: '住房', icon: '🏠', color: 'violet' },
+      { id: 'c_fun',     name: '娱乐', icon: '🎬', color: 'rose' },
+      { id: 'c_med',     name: '医疗', icon: '💊', color: 'teal' },
+      { id: 'c_phone',   name: '通讯', icon: '📱', color: 'blue' },
+      { id: 'c_digital', name: '数码', icon: '🎧', color: 'slate' },
+      { id: 'c_gift',    name: '人情', icon: '🎁', color: 'amber' },
+      { id: 'c_pet',     name: '宠物', icon: '🐾', color: 'orange' },
+      { id: 'c_study',   name: '学习', icon: '📚', color: 'violet' },
+      { id: 'c_other',   name: '其他', icon: '📦', color: 'slate' }
+    ],
+    income: [
+      { id: 'i_salary', name: '工资', icon: '💼', color: 'emerald' },
+      { id: 'i_bonus',  name: '奖金', icon: '🏆', color: 'amber' },
+      { id: 'i_side',   name: '副业', icon: '⚡', color: 'blue' },
+      { id: 'i_invest', name: '理财', icon: '📈', color: 'teal' },
+      { id: 'i_refund', name: '报销', icon: '🧾', color: 'violet' },
+      { id: 'i_other',  name: '其他', icon: '💰', color: 'slate' }
+    ]
+  };
+
+  let BOOKS = [
+    {
+      id: 'b_daily', name: '日常账本', desc: '个人日常衣食住行', type: 'personal',
+      cover: 'linear-gradient(135deg,#0D9488,#2DD4BF)', abbr: '日',
+      defaultBudget: 400000, overrides: { '2026-12': 500000 },
+      members: [
+        { userId: 'u_me', nickname: '阿林', memberNickname: '', role: 'owner', status: 'active' }
+      ],
+      invites: []
+    },
+    {
+      id: 'b_family', name: '家庭共享', desc: '买菜、水电与周末聚餐', type: 'shared',
+      cover: 'linear-gradient(135deg,#D97706,#FBBF24)', abbr: '家',
+      defaultBudget: 800000, overrides: {},
+      members: [
+        { userId: 'u_me',   nickname: '阿林', memberNickname: '我', role: 'owner', status: 'active' },
+        { userId: 'u_wife', nickname: '小夏', memberNickname: '老婆', role: 'admin', status: 'active' },
+        { userId: 'u_dad',  nickname: '老林', memberNickname: '爸爸', role: 'member', status: 'active' },
+        { userId: 'u_old',  nickname: '已注销用户#A3F2', memberNickname: '', role: 'member', status: 'removed' }
+      ],
+      invites: [
+        { id: 'inv_1', token: 'KA-8F3D-92Q', role: 'member', expires: '2027-01-05', status: 'pending' }
+      ]
+    }
+  ];
+
+  let bills = [
+    { id: '1', bookId: 'b_daily', type: 'expense', cents: 3250,    date: '2026-12-29', time: '09:15', catId: 'c_coffee',  payId: 'pm_wx',   merchant: '瑞幸咖啡', remark: '生椰拿铁+吐司', source: 'manual', photos: ['p_coffee'], member: '我' },
+    { id: '2', bookId: 'b_daily', type: 'expense', cents: 6800,    date: '2026-12-28', time: '19:30', catId: 'c_food',    payId: 'pm_ali',  merchant: '太二酸菜鱼', remark: '和同事晚餐', source: 'manual', photos: ['p_dinner', 'p_coffee'], member: '我' },
+    { id: '3', bookId: 'b_daily', type: 'expense', cents: 400,     date: '2026-12-28', time: '08:42', catId: 'c_trans',   payId: 'pm_wx',   merchant: '', remark: '地铁通勤', source: 'manual', photos: [], member: '我' },
+    { id: '4', bookId: 'b_daily', type: 'expense', cents: 29900,   date: '2026-12-26', time: '21:10', catId: 'c_shop',    payId: 'pm_cmb',  merchant: '优衣库', remark: '冬季抓绒外套', source: 'import_xiaomi', photos: ['p_cloth'], member: '我' },
+    { id: '5', bookId: 'b_daily', type: 'income',  cents: 1650000, date: '2026-12-25', time: '10:00', catId: 'i_salary',  payId: 'pm_cmb',  merchant: '', remark: '12月工资', source: 'manual', photos: [], member: '我' },
+    { id: '6', bookId: 'b_daily', type: 'expense', cents: 185000,  date: '2026-12-20', time: '11:20', catId: 'c_home',    payId: 'pm_ali',  merchant: '', remark: '本月房租水电', source: 'manual', photos: [], member: '我' },
+    { id: '7', bookId: 'b_daily', type: 'expense', cents: 14800,   date: '2026-12-18', time: '18:05', catId: 'c_fruit',   payId: 'pm_wx',   merchant: '盒马鲜生', remark: '周末买菜水果', source: 'manual', photos: [], member: '我' },
+    { id: '8', bookId: 'b_daily', type: 'expense', cents: 42000,   date: '2026-12-12', time: '14:22', catId: 'c_digital', payId: 'pm_hb',   merchant: '京东自营', remark: 'Type-C 扩展坞', source: 'import_shark', photos: [], member: '我' },
+    { id: '9', bookId: 'b_daily', type: 'expense', cents: 8600,    date: '2026-12-08', time: '20:40', catId: 'c_fun',     payId: 'pm_wx',   merchant: '万达影城', remark: '周末电影票', source: 'manual', photos: [], member: '我' },
+    { id: '10', bookId: 'b_daily', type: 'expense', cents: 185000, date: '2026-11-20', time: '11:00', catId: 'c_home',    payId: 'pm_ali',  merchant: '', remark: '11月房租', source: 'manual', photos: [], member: '我' },
+    { id: '11', bookId: 'b_daily', type: 'expense', cents: 92400,  date: '2026-11-11', time: '00:12', catId: 'c_shop',    payId: 'pm_hb',   merchant: '天猫超市', remark: '双十一囤日用品', source: 'manual', photos: [], member: '我' },
+    { id: '20', bookId: 'b_family', type: 'expense', cents: 26800, date: '2026-12-28', time: '17:45', catId: 'c_fruit',   payId: 'pm_wx',   merchant: '山姆会员店', remark: '牛肉鸡蛋牛奶', source: 'manual', photos: ['p_sam'], member: '老婆' },
+    { id: '21', bookId: 'b_family', type: 'expense', cents: 12000, date: '2026-12-27', time: '15:10', catId: 'c_pet',     payId: 'pm_ali',  merchant: '宠物医院', remark: '猫粮+驱虫', source: 'manual', photos: [], member: '我' },
+    { id: '22', bookId: 'b_family', type: 'expense', cents: 38500, date: '2026-12-22', time: '19:00', catId: 'c_food',    payId: 'pm_cmb',  merchant: '海底捞', remark: '家庭周末聚餐', source: 'manual', photos: ['p_dinner'], member: '爸爸' },
+    { id: '23', bookId: 'b_family', type: 'expense', cents: 5400,  date: '2026-12-10', time: '13:20', catId: 'c_daily',   payId: 'pm_cash', merchant: '', remark: '五金店买灯泡', source: 'manual', photos: [], member: '已注销用户#A3F2' }
+  ];
+
+  const state = {
+    mode: 'light',
+    accent: 'teal',
+    activeTab: 'bills',
+    bookId: 'b_daily',
+    manageBookId: 'b_family',
+    month: '2026-12',
+    statPeriod: 'month',
+    statType: 'expense',
+    memberScope: 'all',
+    selectedBarIdx: null,
+    // 记一笔
+    entryEditId: null,
+    entryType: 'expense',
+    entryCatId: 'c_food',
+    entryPayId: 'pm_wx',
+    entryDate: '2026-12-29',
+    entryTime: '11:39',
+    entryPhotos: [],
+    entryExpr: '',
+    // 邀请页
+    inviteRole: 'member',
+    // 搜索
+    searchQuery: '',
+    searchFilter: 'all',
+    lastDeleted: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const phone = $('phone');
+
+  function getBook(id = state.bookId) { return BOOKS.find(b => b.id === id) || BOOKS[0]; }
+  function getPay(payId) { return PAY_METHODS.find(p => p.id === payId) || PAY_METHODS[0]; }
+  function getPhoto(pid) { return SAMPLE_PHOTOS.find(p => p.id === pid) || SAMPLE_PHOTOS[0]; }
+  function getCat(catId) {
+    return CATEGORIES.expense.find(c => c.id === catId)
+      || CATEGORIES.income.find(c => c.id === catId)
+      || { id: 'c_other', name: '其他', icon: '📦', color: 'slate' };
+  }
+  function catColors(colorKey) {
+    const c = COLOR_MAP[colorKey] || COLOR_MAP.slate;
+    return state.mode === 'dark' ? { bg: c.darkBg, fg: c.darkFg } : { bg: c.lightBg, fg: c.lightFg };
+  }
+  function fmtMoney(cents) {
+    return (Math.abs(cents) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function shiftMonth(ym, delta) {
+    const [y, m] = ym.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+  function fmtMonthCN(ym) { const [y, m] = ym.split('-'); return `${y}年${Number(m)}月`; }
+  function weekdayCN(dateStr) { return ['周日','周一','周二','周三','周四','周五','周六'][new Date(dateStr + 'T00:00:00').getDay()]; }
+  function getEffectiveBudget(book, ym) {
+    if (book.overrides[ym] != null) return { cents: book.overrides[ym], isOverride: true };
+    if (book.defaultBudget != null) return { cents: book.defaultBudget, isOverride: false };
+    return null;
+  }
+
+  function renderPayBadge(payId, size = 16) {
+    const p = getPay(payId);
+    return `<span class="pay-dot-icon" style="width:${size}px;height:${size}px;background:${p.color};font-size:${Math.max(8, size - 6)}px">${p.short}</span>`;
+  }
+
+  function renderReceiptSvg(pid, compact = false) {
+    const p = getPhoto(pid);
+    if (compact) {
+      return `
+        <svg viewBox="0 0 80 96" width="100%" height="100%" style="display:block">
+          <rect width="80" height="96" fill="${p.bg}"/>
+          <rect x="8" y="8" width="64" height="80" rx="5" fill="#ffffff" stroke="${p.fg}" stroke-opacity="0.22"/>
+          <text x="40" y="24" text-anchor="middle" font-size="8" font-weight="700" fill="${p.fg}">${p.merchant.slice(0,5)}</text>
+          <line x1="15" y1="30" x2="65" y2="30" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+          <rect x="15" y="36" width="38" height="4" rx="2" fill="#cbd5e1"/>
+          <rect x="15" y="45" width="48" height="4" rx="2" fill="#e2e8f0"/>
+          <rect x="15" y="54" width="30" height="4" rx="2" fill="#e2e8f0"/>
+          <text x="40" y="74" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">${p.amount}</text>
+        </svg>
+      `;
+    }
+    return `
+      <svg viewBox="0 0 260 320" width="100%" style="display:block;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,0.45)">
+        <rect width="260" height="320" fill="${p.bg}"/>
+        <rect x="18" y="18" width="224" height="284" rx="10" fill="#ffffff"/>
+        <text x="130" y="54" text-anchor="middle" font-size="16" font-weight="800" fill="${p.fg}">${p.merchant}</text>
+        <text x="130" y="74" text-anchor="middle" font-size="11" fill="#64748b">消费凭证 · ${p.title}</text>
+        <line x1="34" y1="90" x2="226" y2="90" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+        ${p.lines.map((ln, i) => `<text x="36" y="${118 + i * 24}" font-size="12" font-family="monospace" fill="#334155">${ln}</text>`).join('')}
+        <text x="130" y="278" text-anchor="middle" font-size="22" font-weight="800" fill="#0f172a">${p.amount}</text>
+      </svg>
+    `;
+  }
+
+  let toastTimer = null;
+  function showToast(msg, canUndo = false) {
+    $('toast-msg').textContent = msg;
+    $('toast-undo').style.display = canUndo ? 'inline-block' : 'none';
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3000);
+  }
+  $('toast-undo').onclick = () => {
+    if (state.lastDeleted) {
+      bills.unshift(state.lastDeleted);
+      state.lastDeleted = null;
+      $('toast').classList.remove('show');
+      render();
+    }
+  };
+
+  function closeAllOverlays() {
+    ['page-entry','page-books','page-members','page-invite','page-profile','page-search','page-drill'].forEach(id => $(id).classList.remove('open'));
+    closeSheet();
+  }
+
+  function updateChrome() {
+    phone.dataset.mode = state.mode;
+    phone.dataset.accent = state.accent;
+    const book = getBook();
+    $('top-book-name').textContent = book.name;
+    $('top-book-dot').style.background = book.cover;
+    $('top-book-dot').textContent = book.abbr;
+    $('top-book-tag').style.display = book.type === 'shared' ? 'inline-block' : 'none';
+    $('tab-bills').classList.toggle('active', state.activeTab === 'bills');
+    $('tab-stats').classList.toggle('active', state.activeTab === 'stats');
+  }
+
+  function render() {
+    updateChrome();
+    if (state.activeTab === 'bills') renderBillsTab();
+    else renderStatsTab();
+  }
+
+  function renderBillsTab() {
+    const book = getBook();
+    const list = bills
+      .filter(b => b.bookId === book.id && b.date.startsWith(state.month))
+      .filter(b => book.type !== 'shared' || state.memberScope === 'all' || b.member === '我')
+      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+    let exp = 0, inc = 0;
+    list.forEach(b => b.type === 'expense' ? exp += b.cents : inc += b.cents);
+    const bal = inc - exp;
+
+    const budget = getEffectiveBudget(book, state.month);
+    let budgetHtml = '';
+    if (budget) {
+      const pct = Math.min(100, Math.round((exp / budget.cents) * 100));
+      const rem = budget.cents - exp;
+      const cls = rem < 0 ? 'over' : pct >= 80 ? 'warn' : '';
+      budgetHtml = `
+        <div class="budget-strip" id="btn-edit-budget">
+          <div class="budget-head">
+            <span>${budget.isOverride ? '本月预算' : '默认月预算'} ¥${fmtMoney(budget.cents)}</span>
+            <span class="num" style="font-weight:700;color:${rem < 0 ? 'var(--app-danger)' : 'var(--app-text-2)'}">
+              ${rem >= 0 ? '剩余 ¥' + fmtMoney(rem) : '超支 ¥' + fmtMoney(-rem)} · ${pct}%
+            </span>
+          </div>
+          <div class="budget-track"><div class="budget-fill ${cls}" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    } else {
+      budgetHtml = `
+        <div class="budget-strip" id="btn-edit-budget" style="display:flex;justify-content:space-between;font-size:12px;color:var(--app-text-3)">
+          <span>未设置月度预算</span>
+          <span style="color:var(--app-accent);font-weight:600">去设置 ›</span>
+        </div>
+      `;
+    }
+
+    const groups = {};
+    list.forEach(b => { (groups[b.date] = groups[b.date] || []).push(b); });
+    const dates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+    const groupsHtml = !dates.length
+      ? `<div class="empty-state">本月暂无账单记录<br/><span style="font-size:12px;opacity:.8">点击底部 + 立即记一笔</span></div>`
+      : dates.map(d => {
+          const items = groups[d];
+          let dExp = 0, dInc = 0;
+          items.forEach(x => x.type === 'expense' ? dExp += x.cents : dInc += x.cents);
+          const dayParts = d.split('-');
+          return `
+            <div class="day-group">
+              <div class="day-header">
+                <span class="day-date">${Number(dayParts[1])}月${Number(dayParts[2])}日 ${weekdayCN(d)}</span>
+                <span class="num">${dExp ? '支 ' + fmtMoney(dExp) : ''}${dExp && dInc ? ' · ' : ''}${dInc ? '收 ' + fmtMoney(dInc) : ''}</span>
+              </div>
+              <div class="card glass bill-list-card">${items.map(b => renderBillRow(b, book.type === 'shared')).join('')}</div>
+            </div>
+          `;
+        }).join('');
+
+    const activeMembers = book.members.filter(m => m.status === 'active').length;
+
+    $('main-scroll').innerHTML = `
+      <div class="month-bar">
+        <div class="month-nav">
+          <button class="month-arrow" id="m-prev">‹</button>
+          <span class="month-title num">${fmtMonthCN(state.month)}</span>
+          <button class="month-arrow" id="m-next">›</button>
+        </div>
+        ${book.type === 'shared' ? `
+          <div class="scope-pills glass">
+            <button class="scope-pill ${state.memberScope === 'all' ? 'active' : ''}" data-scope="all">全部成员</button>
+            <button class="scope-pill ${state.memberScope === 'mine' ? 'active' : ''}" data-scope="mine">只看我</button>
+          </div>
+        ` : `<span style="font-size:11.5px;color:var(--app-text-3)">共 ${list.length} 笔</span>`}
+      </div>
+
+      <div class="card glass summary-card">
+        <div class="summary-label">
+          <span>本月支出 (元)</span>
+          ${book.type === 'shared'
+            ? `<button class="text-btn" id="home-goto-members" style="padding:0;font-size:11.5px;color:var(--app-accent)">${activeMembers}人共享 · 管理 ›</button>`
+            : `<span style="font-size:11px;color:var(--app-text-3)">个人账本</span>`}
+        </div>
+        <div class="summary-main-amt num">¥ ${fmtMoney(exp)}</div>
+        <div class="summary-sub-row">
+          <div class="summary-sub-item">
+            <span class="summary-sub-k">本月收入</span>
+            <span class="summary-sub-v inc num">+${fmtMoney(inc)}</span>
+          </div>
+          <div class="summary-sub-item">
+            <span class="summary-sub-k">本月结余</span>
+            <span class="summary-sub-v num">${bal >= 0 ? '' : '-'}${fmtMoney(bal)}</span>
+          </div>
+        </div>
+        ${budgetHtml}
+      </div>
+
+      ${groupsHtml}
+    `;
+
+    $('m-prev').onclick = () => { state.month = shiftMonth(state.month, -1); render(); };
+    $('m-next').onclick = () => { state.month = shiftMonth(state.month, 1); render(); };
+    $('btn-edit-budget').onclick = openBudgetSheet;
+    const hm = $('home-goto-members');
+    if (hm) hm.onclick = () => openMembersPage(book.id);
+    document.querySelectorAll('.scope-pill').forEach(btn => {
+      btn.onclick = () => { state.memberScope = btn.dataset.scope; render(); };
+    });
+    bindBillRowClicks();
+  }
+
+  function renderBillRow(b, showMember) {
+    const cat = getCat(b.catId);
+    const col = catColors(cat.color);
+    const pay = getPay(b.payId);
+    return `
+      <div class="bill-row" data-bill-id="${b.id}">
+        <div class="cat-badge" style="background:${col.bg};color:${col.fg}">${cat.icon}</div>
+        <div class="bill-mid">
+          <div class="bill-title-row">
+            <span>${cat.name}</span>
+            ${b.merchant ? `<span class="bill-merchant">· ${b.merchant}</span>` : ''}
+          </div>
+          <div class="bill-meta">
+            ${showMember ? `<span class="member-pill">${b.member}</span>` : ''}
+            <span class="pay-mini">${renderPayBadge(b.payId, 14)}<span>${pay.name}</span></span>
+            ${b.remark ? `<span class="bill-meta-text">· ${b.remark}</span>` : ''}
+            ${b.photos && b.photos.length ? `<span class="photo-mini-tag">图${b.photos.length}</span>` : ''}
+          </div>
+        </div>
+        <div class="bill-right">
+          <div class="bill-amt num ${b.type === 'income' ? 'inc' : ''}">${b.type === 'expense' ? '-' : '+'}${fmtMoney(b.cents)}</div>
+          <div class="bill-time num">${b.time}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindBillRowClicks() {
+    document.querySelectorAll('.bill-row').forEach(el => {
+      el.onclick = () => openBillDetailSheet(el.dataset.billId);
+    });
+  }
+
+  // 统计页
+  function renderStatsTab() {
+    const book = getBook();
+    const yearStr = state.month.slice(0, 4);
+    const filtered = bills
+      .filter(b => b.bookId === book.id && b.type === state.statType)
+      .filter(b => state.statPeriod === 'month' ? b.date.startsWith(state.month) : b.date.startsWith(yearStr));
+
+    const total = filtered.reduce((s, b) => s + b.cents, 0);
+    const avg = Math.round(total / (state.statPeriod === 'month' ? 29 : 12));
+
+    const buckets = [];
+    if (state.statPeriod === 'month') {
+      [1, 5, 8, 12, 15, 18, 20, 22, 25, 26, 28, 29].forEach(d => {
+        const key = `${state.month}-${String(d).padStart(2, '0')}`;
+        buckets.push({ label: `${d}日`, cents: filtered.filter(b => b.date === key).reduce((s, b) => s + b.cents, 0) });
+      });
+    } else {
+      for (let m = 1; m <= 12; m++) {
+        const key = `${yearStr}-${String(m).padStart(2, '0')}`;
+        buckets.push({ label: `${m}月`, cents: filtered.filter(b => b.date.startsWith(key)).reduce((s, b) => s + b.cents, 0) });
+      }
+    }
+    const maxVal = Math.max(1, ...buckets.map(x => x.cents));
+    const barsSvg = buckets.map((bk, idx) => {
+      const h = Math.max(4, Math.round((bk.cents / maxVal) * 74));
+      const x = 6 + idx * 27;
+      const active = state.selectedBarIdx === idx;
+      return `
+        <g class="bar-hit" data-idx="${idx}" style="cursor:pointer">
+          <rect x="${x}" y="${86 - h}" width="16" height="${h}" rx="5" fill="${active ? 'var(--app-accent)' : 'var(--app-accent-soft)'}"/>
+          <text x="${x + 8}" y="104" text-anchor="middle" font-size="9" fill="var(--app-text-3)">${bk.label.replace('日','')}</text>
+        </g>
+      `;
+    }).join('');
+    const activeBar = state.selectedBarIdx != null ? buckets[state.selectedBarIdx] : null;
+
+    const catMap = {};
+    filtered.forEach(b => {
+      catMap[b.catId] = catMap[b.catId] || { cents: 0, count: 0 };
+      catMap[b.catId].cents += b.cents;
+      catMap[b.catId].count += 1;
+    });
+    const ranked = Object.entries(catMap).map(([catId, info]) => ({ cat: getCat(catId), ...info })).sort((a, b) => b.cents - a.cents);
+
+    const r = 38, circ = 2 * Math.PI * r;
+    let offset = 0;
+    const donutArcs = ranked.length ? ranked.map(item => {
+      const len = (total ? item.cents / total : 0) * circ;
+      const arc = `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${catColors(item.cat.color).fg}" stroke-width="14" stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 50 50)"/>`;
+      offset += len;
+      return arc;
+    }).join('') : `<circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--app-divider)" stroke-width="14"/>`;
+
+    $('main-scroll').innerHTML = `
+      <div class="month-bar">
+        <div class="scope-pills glass">
+          <button class="scope-pill ${state.statPeriod === 'month' ? 'active' : ''}" data-period="month">按月</button>
+          <button class="scope-pill ${state.statPeriod === 'year' ? 'active' : ''}" data-period="year">按年</button>
+        </div>
+        <div class="month-nav">
+          <button class="month-arrow" id="st-prev">‹</button>
+          <span class="month-title num" style="min-width:76px;font-size:14px">${state.statPeriod === 'month' ? fmtMonthCN(state.month) : yearStr + '年'}</span>
+          <button class="month-arrow" id="st-next">›</button>
+        </div>
+        <div class="scope-pills glass">
+          <button class="scope-pill ${state.statType === 'expense' ? 'active' : ''}" data-stype="expense">支出</button>
+          <button class="scope-pill ${state.statType === 'income' ? 'active' : ''}" data-stype="income">收入</button>
+        </div>
+      </div>
+
+      <div class="card glass stat-card">
+        <div class="stat-kpi-grid">
+          <div class="kpi-box"><div class="kpi-k">${state.statPeriod === 'month' ? '本月' : '全年'}${state.statType === 'expense' ? '支出' : '收入'}</div><div class="kpi-v num">¥${fmtMoney(total)}</div></div>
+          <div class="kpi-box"><div class="kpi-k">${state.statPeriod === 'month' ? '日均' : '月均'}</div><div class="kpi-v num">¥${fmtMoney(avg)}</div></div>
+          <div class="kpi-box"><div class="kpi-k">总笔数</div><div class="kpi-v num">${filtered.length} 笔</div></div>
+        </div>
+      </div>
+
+      <div class="card glass stat-card">
+        <div class="stat-card-title">
+          <span>${state.statPeriod === 'month' ? '每日趋势' : '12个月趋势'}</span>
+          <span class="num" style="font-size:12px;color:var(--app-accent)">${activeBar ? `${activeBar.label}：¥${fmtMoney(activeBar.cents)}` : '点击柱体看金额'}</span>
+        </div>
+        <svg viewBox="0 0 330 110" width="100%" height="110">${barsSvg}</svg>
+      </div>
+
+      <div class="card glass stat-card">
+        <div class="stat-card-title">
+          <span>分类占比排行</span>
+          <span style="font-size:11px;color:var(--app-text-3);font-weight:500">点击分类下钻</span>
+        </div>
+        <div class="donut-wrap">
+          <svg viewBox="0 0 100 100" width="94" height="94" style="flex-shrink:0">
+            ${donutArcs}
+            <text x="50" y="48" text-anchor="middle" font-size="9" fill="var(--app-text-3)">共${ranked.length}类</text>
+            <text x="50" y="60" text-anchor="middle" font-size="10" font-weight="700" fill="var(--app-text)">100%</text>
+          </svg>
+          <div style="flex:1;font-size:12px;color:var(--app-text-2);display:flex;flex-direction:column;gap:5px">
+            ${ranked.slice(0, 3).map(x => `
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span><span class="swatch" style="background:${catColors(x.cat.color).fg};margin-right:6px"></span>${x.cat.name}</span>
+                <span class="num" style="font-weight:700;color:var(--app-text)">${total ? Math.round(x.cents * 100 / total) : 0}%</span>
+              </div>
+            `).join('') || '<span>暂无数据</span>'}
+          </div>
+        </div>
+        ${ranked.map(item => {
+          const pct = total ? Math.round((item.cents / total) * 100) : 0;
+          const col = catColors(item.cat.color);
+          return `
+            <div class="rank-item" data-drill-cat="${item.cat.id}">
+              <div class="cat-badge" style="width:34px;height:34px;border-radius:11px;font-size:15px;background:${col.bg};color:${col.fg}">${item.cat.icon}</div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;justify-content:space-between;font-size:13px">
+                  <span style="font-weight:600">${item.cat.name} <span style="font-size:11px;color:var(--app-text-3);font-weight:400">${item.count}笔 · ${pct}%</span></span>
+                  <span class="num" style="font-weight:700">¥${fmtMoney(item.cents)}</span>
+                </div>
+                <div class="rank-bar-bg"><div class="rank-bar-fg" style="width:${Math.max(4, pct)}%;background:${col.fg}"></div></div>
+              </div>
+              <span style="color:var(--app-text-3)">›</span>
+            </div>
+          `;
+        }).join('') || '<div class="empty-state" style="padding:18px">当期暂无记录</div>'}
+      </div>
+    `;
+
+    document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { state.statPeriod = b.dataset.period; state.selectedBarIdx = null; render(); });
+    document.querySelectorAll('[data-stype]').forEach(b => b.onclick = () => { state.statType = b.dataset.stype; state.selectedBarIdx = null; render(); });
+    $('st-prev').onclick = () => { state.month = shiftMonth(state.month, state.statPeriod === 'month' ? -1 : -12); state.selectedBarIdx = null; render(); };
+    $('st-next').onclick = () => { state.month = shiftMonth(state.month, state.statPeriod === 'month' ? 1 : 12); state.selectedBarIdx = null; render(); };
+    document.querySelectorAll('.bar-hit').forEach(g => g.onclick = () => { state.selectedBarIdx = Number(g.dataset.idx); render(); });
+    document.querySelectorAll('[data-drill-cat]').forEach(row => row.onclick = () => openDrillPage(row.dataset.drillCat));
+  }
+
+  function openDrillPage(catId) {
+    const cat = getCat(catId);
+    const book = getBook();
+    const yearStr = state.month.slice(0, 4);
+    const list = bills
+      .filter(b => b.bookId === book.id && b.catId === catId && b.type === state.statType)
+      .filter(b => state.statPeriod === 'month' ? b.date.startsWith(state.month) : b.date.startsWith(yearStr))
+      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    const total = list.reduce((s, b) => s + b.cents, 0);
+    $('drill-title').textContent = `${cat.icon} ${cat.name}明细`;
+    $('drill-body').innerHTML = `
+      <div class="card glass stat-card" style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:12px;color:var(--app-text-3)">${state.statPeriod === 'month' ? fmtMonthCN(state.month) : yearStr + '年'} · 共 ${list.length} 笔</div>
+          <div class="num" style="font-size:22px;font-weight:800;margin-top:2px">¥ ${fmtMoney(total)}</div>
+        </div>
+        <span style="font-size:24px">${cat.icon}</span>
+      </div>
+      <div class="card glass bill-list-card">${list.map(b => renderBillRow(b, book.type === 'shared')).join('')}</div>
+    `;
+    $('page-drill').classList.add('open');
+    bindBillRowClicks();
+  }
+  $('drill-back').onclick = () => $('page-drill').classList.remove('open');
+
+  // 半屏账单详情（含小票缩略图画廊 + 全屏灯箱预览）
+  function openBillDetailSheet(billId) {
+    const b = bills.find(x => x.id === billId);
+    if (!b) return;
+    const cat = getCat(b.catId);
+    const col = catColors(cat.color);
+    const pay = getPay(b.payId);
+    const srcMap = { manual: '手动记账', import_xiaomi: '小米钱包导入', import_shark: '鲨鱼记账导入' };
+
+    const galleryHtml = b.photos && b.photos.length ? `
+      <div style="margin-top:12px">
+        <div style="font-size:12px;color:var(--app-text-3);display:flex;justify-content:space-between">
+          <span>图片附件 (${b.photos.length}张)</span>
+          <span>点击放大预览</span>
+        </div>
+        <div class="gallery-row">
+          ${b.photos.map(pid => `
+            <div class="gallery-card" data-preview-photo="${pid}">
+              ${renderReceiptSvg(pid, true)}
+              <div class="gallery-caption">${getPhoto(pid).title}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    $('sheet-panel').innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="cat-badge" style="background:${col.bg};color:${col.fg}">${cat.icon}</div>
+          <div>
+            <div style="font-size:16px;font-weight:700">${cat.name}</div>
+            <div style="font-size:12px;color:var(--app-text-3)">${b.type === 'expense' ? '支出' : '收入'}</div>
+          </div>
+        </div>
+        <div class="num" style="font-size:24px;font-weight:800;color:${b.type === 'income' ? 'var(--app-income)' : 'var(--app-text)'}">
+          ${b.type === 'expense' ? '-' : '+'}¥${fmtMoney(b.cents)}
+        </div>
+      </div>
+
+      <div class="detail-kv"><span class="detail-k">时间</span><span class="detail-v num">${b.date} ${b.time}</span></div>
+      <div class="detail-kv"><span class="detail-k">支付方式</span><span class="detail-v">${renderPayBadge(b.payId, 16)} ${pay.name}</span></div>
+      ${b.merchant ? `<div class="detail-kv"><span class="detail-k">商户 / 交易对方</span><span class="detail-v">${b.merchant}</span></div>` : ''}
+      <div class="detail-kv"><span class="detail-k">备注</span><span class="detail-v">${b.remark || '无'}</span></div>
+      <div class="detail-kv"><span class="detail-k">记录人 / 来源</span><span class="detail-v">${b.member} · ${srcMap[b.source] || '手动记账'}</span></div>
+
+      ${galleryHtml}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px">
+        <button class="kb-key alt" id="dt-del" style="height:44px;font-size:14px;color:var(--app-danger);font-family:var(--font-ui)">删除</button>
+        <button class="kb-key done" id="dt-edit" style="height:44px;font-size:14px">编辑账单</button>
+      </div>
+    `;
+    $('sheet-backdrop').classList.add('open');
+
+    document.querySelectorAll('[data-preview-photo]').forEach(el => {
+      el.onclick = () => openLightbox(el.dataset.previewPhoto);
+    });
+    $('dt-del').onclick = () => {
+      state.lastDeleted = b;
+      bills = bills.filter(x => x.id !== b.id);
+      closeSheet();
+      render();
+      showToast('已删除该笔账单', true);
+    };
+    $('dt-edit').onclick = () => { closeSheet(); openEntryPage(b); };
+  }
+
+  function openLightbox(pid) {
+    $('lightbox-content').innerHTML = renderReceiptSvg(pid, false);
+    $('lightbox').classList.add('open');
+  }
+  $('lightbox-close').onclick = () => $('lightbox').classList.remove('open');
+  $('lightbox').onclick = (e) => { if (e.target === $('lightbox')) $('lightbox').classList.remove('open'); };
+
+  // 账本快切抽屉（含直达「管理全部账本」）
+  function openBooksSheet() {
+    $('sheet-panel').innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <span style="font-size:16px;font-weight:800">切换账本</span>
+        <button class="text-btn" id="sheet-manage-books" style="color:var(--app-accent);font-size:13px">管理 / 新建 ›</button>
+      </div>
+      ${BOOKS.map(bk => {
+        const mExp = bills.filter(x => x.bookId === bk.id && x.type === 'expense' && x.date.startsWith(state.month)).reduce((s, x) => s + x.cents, 0);
+        const cnt = bk.members.filter(m => m.status === 'active').length;
+        return `
+          <div class="book-card-item ${bk.id === state.bookId ? 'active' : ''}" data-pick-book="${bk.id}">
+            <div class="book-cover" style="background:${bk.cover}">${bk.abbr}</div>
+            <div style="flex:1">
+              <div style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px">
+                ${bk.name}
+                <span class="book-tag">${bk.type === 'shared' ? `共享 · ${cnt}人` : '个人'}</span>
+              </div>
+              <div class="num" style="font-size:12px;color:var(--app-text-2);margin-top:3px">本月支出 ¥${fmtMoney(mExp)}</div>
+            </div>
+            ${bk.id === state.bookId ? `<span style="color:var(--app-accent);font-weight:800">✓</span>` : ''}
+          </div>
+        `;
+      }).join('')}
+    `;
+    $('sheet-backdrop').classList.add('open');
+    document.querySelectorAll('[data-pick-book]').forEach(el => {
+      el.onclick = () => { state.bookId = el.dataset.pickBook; state.memberScope = 'all'; closeSheet(); render(); };
+    });
+    $('sheet-manage-books').onclick = () => { closeSheet(); openBooksPage(); };
+  }
+
+  // 账本管理完整页
+  function openBooksPage() {
+    $('books-body').innerHTML = `
+      ${BOOKS.map(bk => {
+        const cnt = bk.members.filter(m => m.status === 'active').length;
+        const mExp = bills.filter(x => x.bookId === bk.id && x.type === 'expense' && x.date.startsWith(state.month)).reduce((s, x) => s + x.cents, 0);
+        return `
+          <div class="card glass" style="padding:14px;margin-bottom:12px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="book-cover" style="background:${bk.cover}">${bk.abbr}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:6px">
+                  ${bk.name}
+                  <span class="book-tag">${bk.type === 'shared' ? `共享 · ${cnt}人` : '个人'}</span>
+                </div>
+                <div style="font-size:12px;color:var(--app-text-2);margin-top:2px">${bk.desc}</div>
+                <div class="num" style="font-size:11.5px;color:var(--app-text-3);margin-top:3px">本月支出 ¥${fmtMoney(mExp)}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--app-divider)">
+              <button class="secondary-btn" style="height:34px;font-size:12px" data-use-book="${bk.id}">${bk.id === state.bookId ? '当前使用中' : '切换至此账本'}</button>
+              ${bk.type === 'shared'
+                ? `<button class="secondary-btn" style="height:34px;font-size:12px;color:var(--app-accent);border-color:var(--app-accent-soft)" data-open-members="${bk.id}">成员与邀请 (${cnt})</button>`
+                : `<button class="secondary-btn" style="height:34px;font-size:12px" data-convert-shared="${bk.id}">升级为共享账本</button>`}
+            </div>
+          </div>
+        `;
+      }).join('')}
+      <button class="secondary-btn" id="btn-join-by-code" style="margin-top:4px">输入邀请码加入他人账本</button>
+    `;
+    $('page-books').classList.add('open');
+
+    document.querySelectorAll('[data-use-book]').forEach(btn => {
+      btn.onclick = () => { state.bookId = btn.dataset.useBook; $('page-books').classList.remove('open'); render(); showToast(`已切换到「${getBook().name}」`); };
+    });
+    document.querySelectorAll('[data-open-members]').forEach(btn => {
+      btn.onclick = () => openMembersPage(btn.dataset.openMembers);
+    });
+    document.querySelectorAll('[data-convert-shared]').forEach(btn => {
+      btn.onclick = () => {
+        const bk = getBook(btn.dataset.convertShared);
+        bk.type = 'shared';
+        openBooksPage();
+        render();
+        showToast(`「${bk.name}」已升级为共享账本，可邀请成员`);
+      };
+    });
+    $('btn-join-by-code').onclick = () => showToast('输入邀请口令或扫码即可加入共享账本');
+  }
+
+  $('books-back').onclick = () => $('page-books').classList.remove('open');
+  $('books-create-btn').onclick = openCreateBookSheet;
+
+  function openCreateBookSheet() {
+    let initMode = 'template';
+    let bookType = 'personal';
+    let coverGrad = 'linear-gradient(135deg,#7C3AED,#A78BFA)';
+    const covers = [
+      'linear-gradient(135deg,#2563EB,#60A5FA)',
+      'linear-gradient(135deg,#0D9488,#34D399)',
+      'linear-gradient(135deg,#7C3AED,#A78BFA)',
+      'linear-gradient(135deg,#EA580C,#FDBA74)'
+    ];
+    const draw = () => {
+      $('sheet-panel').innerHTML = `
+        <div class="sheet-handle"></div>
+        <div style="font-size:16px;font-weight:800;margin-bottom:12px">新建账本</div>
+        <input class="remark-input" id="nb-name" style="width:100%;height:40px;font-size:14px;margin-bottom:10px" placeholder="账本名称（如：川西旅行、情侣日常）" />
+        <div style="font-size:12px;color:var(--app-text-2);margin-bottom:6px">封面配色（后续支持上传自定义封面图）</div>
+        <div style="display:flex;gap:10px;margin-bottom:12px">
+          ${covers.map(g => `<button data-cov="${g}" style="width:36px;height:36px;border-radius:10px;background:${g};border:${g===coverGrad?'2.5px solid var(--app-text)':'none'};cursor:pointer"></button>`).join('')}
+        </div>
+        <div style="font-size:12px;color:var(--app-text-2);margin-bottom:6px">账本类型</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="cal-quick-btn ${bookType==='personal'?'active':''}" data-bt="personal">个人账本</button>
+          <button class="cal-quick-btn ${bookType==='shared'?'active':''}" data-bt="shared">多人共享账本</button>
+        </div>
+        <div style="font-size:12px;color:var(--app-text-2);margin-bottom:6px">分类初始化方式（离线即建即用）</div>
+        <div style="display:flex;gap:6px;margin-bottom:14px">
+          <button class="cal-quick-btn ${initMode==='template'?'active':''}" data-im="template">场景模板</button>
+          <button class="cal-quick-btn ${initMode==='copy'?'active':''}" data-im="copy">复制已有账本</button>
+          <button class="cal-quick-btn ${initMode==='blank'?'active':''}" data-im="blank">空白(适合导入)</button>
+        </div>
+        <button class="primary-btn" id="nb-submit">创建账本</button>
+      `;
+      document.querySelectorAll('[data-cov]').forEach(b => b.onclick = () => { coverGrad = b.dataset.cov; draw(); });
+      document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { bookType = b.dataset.bt; draw(); });
+      document.querySelectorAll('[data-im]').forEach(b => b.onclick = () => { initMode = b.dataset.im; draw(); });
+      $('nb-submit').onclick = () => {
+        const name = ($('nb-name').value || '').trim() || '旅行账本';
+        const id = 'b_' + Date.now();
+        BOOKS.push({
+          id, name, desc: initMode === 'blank' ? '空白导入专用账本' : '新建账本',
+          type: bookType, cover: coverGrad, abbr: name.slice(0, 1),
+          defaultBudget: null, overrides: {},
+          members: [{ userId: 'u_me', nickname: '阿林', memberNickname: '我', role: 'owner', status: 'active' }],
+          invites: []
+        });
+        state.bookId = id;
+        closeSheet();
+        openBooksPage();
+        render();
+        showToast(`已创建「${name}」`);
+      };
+    };
+    draw();
+    $('sheet-backdrop').classList.add('open');
+  }
+
+  // 共享成员管理页
+  function openMembersPage(bookId) {
+    state.manageBookId = bookId;
+    const bk = getBook(bookId);
+    const active = bk.members.filter(m => m.status === 'active');
+    const removed = bk.members.filter(m => m.status !== 'active');
+    const roleCN = { owner: '所有者', admin: '管理员', member: '普通成员' };
+
+    $('members-title').textContent = `${bk.name} · 成员`;
+    $('members-body').innerHTML = `
+      <div style="font-size:12px;color:var(--app-text-2);margin:0 4px 8px">当前成员 (${active.length}人)</div>
+      <div class="card glass menu-group">
+        ${active.map(m => `
+          <div class="member-row">
+            <div class="avatar-btn" style="width:40px;height:40px;font-size:14px">${(m.memberNickname || m.nickname).slice(0,1)}</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700">
+                <span>${m.memberNickname || m.nickname}</span>
+                <span class="role-badge">${roleCN[m.role]}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--app-text-3);margin-top:2px">
+                ${m.memberNickname ? `账号昵称：${m.nickname}` : '未设置账本内称呼'}
+              </div>
+            </div>
+            ${m.role !== 'owner' ? `<button class="text-btn" style="font-size:12px;color:var(--app-accent)" data-edit-member="${m.userId}">管理</button>` : ''}
+          </div>
+        `).join('')}
+      </div>
+
+      <button class="primary-btn" id="mem-go-invite" style="margin-bottom:14px">邀请新成员加入</button>
+
+      ${removed.length ? `
+        <div style="font-size:12px;color:var(--app-text-3);margin:0 4px 8px">历史成员（保留历史账单归属追溯）</div>
+        <div class="card glass menu-group">
+          ${removed.map(m => `
+            <div class="member-row" style="opacity:0.75">
+              <div class="avatar-btn" style="width:36px;height:36px;background:var(--app-divider);color:var(--app-text-3)">退</div>
+              <div style="flex:1">
+                <div style="font-size:13.5px;font-weight:600">${m.nickname}</div>
+                <div style="font-size:11px;color:var(--app-text-3)">已退出或注销 · 历史账单仍可分辨</div>
+              </div>
+              <span class="role-badge muted">已移出</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    `;
+    $('page-members').classList.add('open');
+
+    $('mem-go-invite').onclick = () => openInvitePage(bookId);
+    document.querySelectorAll('[data-edit-member]').forEach(btn => {
+      btn.onclick = () => openMemberActionSheet(bookId, btn.dataset.editMember);
+    });
+  }
+  $('members-back').onclick = () => $('page-members').classList.remove('open');
+  $('members-invite-btn').onclick = () => openInvitePage(state.manageBookId);
+
+  function openMemberActionSheet(bookId, userId) {
+    const bk = getBook(bookId);
+    const m = bk.members.find(x => x.userId === userId);
+    if (!m) return;
+    $('sheet-panel').innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:800;margin-bottom:12px">管理成员 · ${m.nickname}</div>
+      <div style="font-size:12px;color:var(--app-text-2);margin-bottom:6px">账本内称呼（member_nickname，如 老婆 / 室友A）</div>
+      <input class="remark-input" id="m-alias-input" value="${m.memberNickname || ''}" style="width:100%;height:40px;font-size:14px;margin-bottom:12px" placeholder="留空则显示账号昵称" />
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button class="cal-quick-btn ${m.role==='member'?'active':''}" id="m-role-mem">普通成员</button>
+        <button class="cal-quick-btn ${m.role==='admin'?'active':''}" id="m-role-adm">管理员</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="kb-key alt" id="m-kick" style="height:42px;font-size:13.5px;color:var(--app-danger);font-family:var(--font-ui)">移出账本</button>
+        <button class="kb-key done" id="m-save" style="height:42px;font-size:13.5px">保存修改</button>
+      </div>
+    `;
+    $('sheet-backdrop').classList.add('open');
+    let nextRole = m.role;
+    $('m-role-mem').onclick = () => { nextRole = 'member'; $('m-role-mem').classList.add('active'); $('m-role-adm').classList.remove('active'); };
+    $('m-role-adm').onclick = () => { nextRole = 'admin'; $('m-role-adm').classList.add('active'); $('m-role-mem').classList.remove('active'); };
+    $('m-save').onclick = () => {
+      m.memberNickname = $('m-alias-input').value.trim();
+      m.role = nextRole;
+      closeSheet();
+      openMembersPage(bookId);
+      showToast('已更新成员设置');
+    };
+    $('m-kick').onclick = () => {
+      m.status = 'removed';
+      closeSheet();
+      openMembersPage(bookId);
+      showToast(`已将 ${m.nickname} 移出账本，历史账单保留`);
+    };
+  }
+
+  // 邀请成员页
+  function openInvitePage(bookId) {
+    const bk = getBook(bookId);
+    const activeInv = bk.invites.find(i => i.status === 'pending') || { id: 'inv_new', token: 'KA-9C4M-72X', role: state.inviteRole, expires: '7天有效', status: 'pending' };
+
+    $('invite-body').innerHTML = `
+      <div class="card glass" style="padding:14px;margin-bottom:12px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px">授予邀请角色</div>
+        <div style="display:flex;gap:8px">
+          <button class="cal-quick-btn ${state.inviteRole==='member'?'active':''}" id="inv-r-mem">普通成员（可记账）</button>
+          <button class="cal-quick-btn ${state.inviteRole==='admin'?'active':''}" id="inv-r-adm">管理员（可管分类/成员）</button>
+        </div>
+      </div>
+
+      <div class="qr-box">
+        <div style="font-size:14px;font-weight:700">${bk.name} · 专属邀请码</div>
+        <svg viewBox="0 0 120 120" width="124" height="124" style="border-radius:10px;background:#fff;padding:8px">
+          <rect x="8" y="8" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/><rect x="16" y="16" width="12" height="12" fill="#0f172a"/>
+          <rect x="84" y="8" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/><rect x="92" y="16" width="12" height="12" fill="#0f172a"/>
+          <rect x="8" y="84" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/><rect x="16" y="92" width="12" height="12" fill="#0f172a"/>
+          <rect x="48" y="14" width="8" height="8" fill="#0f172a"/><rect x="62" y="14" width="8" height="18" fill="#0f172a"/>
+          <rect x="46" y="46" width="28" height="28" rx="6" fill="var(--app-accent)"/>
+          <text x="60" y="64" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">${bk.abbr}</text>
+          <rect x="14" y="50" width="16" height="8" fill="#0f172a"/><rect x="88" y="52" width="18" height="8" fill="#0f172a"/>
+          <rect x="48" y="88" width="12" height="18" fill="#0f172a"/><rect x="68" y="86" width="16" height="10" fill="#0f172a"/>
+          <rect x="92" y="86" width="14" height="20" fill="#0f172a"/>
+        </svg>
+        <div class="num" style="font-size:18px;font-weight:800;letter-spacing:1.5px;color:var(--app-accent)">${activeInv.token}</div>
+        <div style="font-size:11.5px;color:var(--app-text-3)">角色：${state.inviteRole === 'admin' ? '管理员' : '普通成员'} · 有效期至 ${activeInv.expires}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:4px">
+          <button class="secondary-btn" id="inv-refresh" style="height:38px;font-size:12.5px">重新生成</button>
+          <button class="primary-btn" id="inv-copy" style="height:38px;font-size:12.5px">复制邀请口令</button>
+        </div>
+      </div>
+
+      <div style="font-size:12px;color:var(--app-text-2);margin:0 4px 8px">待接受邀请 (${bk.invites.length})</div>
+      <div class="card glass menu-group">
+        ${bk.invites.length ? bk.invites.map(inv => `
+          <div class="menu-row">
+            <div>
+              <div class="num" style="font-weight:700">${inv.token}</div>
+              <div style="font-size:11px;color:var(--app-text-3)">${inv.role === 'admin' ? '管理员' : '普通成员'} · 到期 ${inv.expires}</div>
+            </div>
+            <button class="text-btn" style="font-size:12px;color:var(--app-danger)" data-revoke-inv="${inv.id}">撤销</button>
+          </div>
+        `).join('') : `<div class="empty-state" style="padding:18px">暂无待接受邀请</div>`}
+      </div>
+    `;
+    $('page-invite').classList.add('open');
+
+    $('inv-r-mem').onclick = () => { state.inviteRole = 'member'; openInvitePage(bookId); };
+    $('inv-r-adm').onclick = () => { state.inviteRole = 'admin'; openInvitePage(bookId); };
+    $('inv-copy').onclick = () => showToast(`已复制邀请口令 ${activeInv.token}`);
+    $('inv-refresh').onclick = () => {
+      const code = 'KA-' + Math.random().toString(36).slice(2,6).toUpperCase() + '-' + Math.floor(10 + Math.random() * 89);
+      bk.invites.unshift({ id: 'inv_' + Date.now(), token: code, role: state.inviteRole, expires: '2027-01-05', status: 'pending' });
+      openInvitePage(bookId);
+      showToast(`已生成新邀请码 ${code}`);
+    };
+    document.querySelectorAll('[data-revoke-inv]').forEach(btn => {
+      btn.onclick = () => {
+        bk.invites = bk.invites.filter(i => i.id !== btn.dataset.revokeInv);
+        openInvitePage(bookId);
+        showToast('已撤销该邀请');
+      };
+    });
+  }
+  $('invite-back').onclick = () => $('page-invite').classList.remove('open');
+
+  // 预算快速抽屉
+  function openBudgetSheet() {
+    const book = getBook();
+    const eff = getEffectiveBudget(book, state.month);
+    const val = eff ? (eff.cents / 100).toFixed(0) : '4000';
+    $('sheet-panel').innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:800;margin-bottom:12px">设置预算 · ${book.name}</div>
+      <div style="font-size:12px;color:var(--app-text-2);margin-bottom:8px">预算金额（元）</div>
+      <input class="remark-input num" id="budget-val-input" type="number" value="${val}" style="width:100%;height:44px;font-size:18px;font-weight:700;margin-bottom:12px" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="kb-key again" id="save-bg-month" style="height:42px;font-size:13px">仅覆盖 ${fmtMonthCN(state.month)}</button>
+        <button class="kb-key done" id="save-bg-default" style="height:42px;font-size:13px">设为默认每月预算</button>
+      </div>
+    `;
+    $('sheet-backdrop').classList.add('open');
+    $('save-bg-month').onclick = () => {
+      const n = Number($('budget-val-input').value);
+      if (n > 0) { book.overrides[state.month] = Math.round(n * 100); closeSheet(); render(); showToast(`已更新 ${fmtMonthCN(state.month)} 预算`); }
+    };
+    $('save-bg-default').onclick = () => {
+      const n = Number($('budget-val-input').value);
+      if (n > 0) { book.defaultBudget = Math.round(n * 100); delete book.overrides[state.month]; closeSheet(); render(); showToast('已设为默认每月预算'); }
+    };
+  }
+
+  function closeSheet() { $('sheet-backdrop').classList.remove('open'); }
+  $('sheet-backdrop').onclick = (e) => { if (e.target === $('sheet-backdrop')) closeSheet(); };
+
+  // ===== 记一笔（升级：日历时间组件 + 图标支付方式弹层 + 多图缩略图条） =====
+  function evalExpr(expr) {
+    if (!expr) return 0;
+    const clean = expr.replace(/[+\-.]+$/, '');
+    if (!clean) return 0;
+    const tokens = clean.match(/[+-]?[^+-]+/g);
+    if (!tokens) return 0;
+    let sum = 0;
+    for (const t of tokens) { const n = parseFloat(t); if (!Number.isNaN(n)) sum += n; }
+    return Math.max(0, Math.round(sum * 100));
+  }
+
+  function openEntryPage(editBill = null) {
+    state.entryEditId = editBill ? editBill.id : null;
+    state.entryType = editBill ? editBill.type : 'expense';
+    state.entryCatId = editBill ? editBill.catId : CATEGORIES[state.entryType][0].id;
+    state.entryPayId = editBill ? editBill.payId : 'pm_wx';
+    state.entryDate = editBill ? editBill.date : `${state.month}-29`;
+    state.entryTime = editBill ? editBill.time : '11:39';
+    state.entryPhotos = editBill ? [...(editBill.photos || [])] : [];
+    state.entryExpr = editBill ? String(editBill.cents / 100) : '';
+    $('entry-remark').value = editBill ? editBill.remark : '';
+    renderEntryPage();
+    $('page-entry').classList.add('open');
+  }
+
+  function renderEntryPage() {
+    const book = getBook();
+    $('entry-book-label').textContent = book.name;
+    $('entry-type-exp').classList.toggle('active', state.entryType === 'expense');
+    $('entry-type-inc').classList.toggle('active', state.entryType === 'income');
+
+    const cats = CATEGORIES[state.entryType];
+    if (!cats.some(c => c.id === state.entryCatId)) state.entryCatId = cats[0].id;
+    $('entry-cat-grid').innerHTML = cats.map(c => {
+      const col = catColors(c.color);
+      return `
+        <button class="cat-cell ${c.id === state.entryCatId ? 'selected' : ''}" data-cat="${c.id}">
+          <div class="cat-circle" style="background:${col.bg};color:${col.fg}">${c.icon}</div>
+          <span class="cat-name">${c.name}</span>
+        </button>
+      `;
+    }).join('') + `
+      <button class="cat-cell" id="cat-manage-tip">
+        <div class="cat-circle" style="background:var(--app-card);color:var(--app-text-3);border:1px dashed var(--app-stroke)">⚙</div>
+        <span class="cat-name">管理</span>
+      </button>
+    `;
+    document.querySelectorAll('[data-cat]').forEach(btn => {
+      btn.onclick = () => { state.entryCatId = btn.dataset.cat; renderEntryPage(); };
+    });
+    $('cat-manage-tip').onclick = () => showToast('可在当前账本独立管理分类排序与语义色板');
+
+    // 图片附件缩略图条
+    const strip = $('entry-photo-strip');
+    if (state.entryPhotos.length) {
+      strip.style.display = 'flex';
+      strip.innerHTML = state.entryPhotos.map((pid, idx) => `
+        <div class="entry-thumb-item" data-entry-preview="${pid}">
+          ${renderReceiptSvg(pid, true)}
+          <button class="entry-thumb-del" data-entry-del-photo="${idx}">×</button>
+        </div>
+      `).join('') + (state.entryPhotos.length < 3 ? `
+        <button class="entry-thumb-item" id="entry-add-more-photo" style="display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--app-text-3);border-style:dashed">+</button>
+      ` : '');
+      strip.querySelectorAll('[data-entry-del-photo]').forEach(btn => {
+        btn.onclick = (e) => { e.stopPropagation(); state.entryPhotos.splice(Number(btn.dataset.entryDelPhoto), 1); renderEntryPage(); };
+      });
+      strip.querySelectorAll('[data-entry-preview]').forEach(el => {
+        el.onclick = () => openLightbox(el.dataset.entryPreview);
+      });
+      const more = $('entry-add-more-photo');
+      if (more) more.onclick = openPhotoPickerSheet;
+    } else {
+      strip.style.display = 'none';
+    }
+
+    const curCat = getCat(state.entryCatId);
+    const pay = getPay(state.entryPayId);
+    const cents = evalExpr(state.entryExpr);
+    $('entry-expr').textContent = /[+-]/.test(state.entryExpr) ? state.entryExpr : '';
+    $('entry-amount-val').textContent = `¥ ${fmtMoney(cents)}`;
+    $('entry-selected-hint').textContent = `${curCat.name} · ${state.entryType === 'expense' ? '支出' : '收入'}`;
+
+    $('entry-date-btn').innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="num">${state.entryDate.slice(5).replace('-','/')}</span>`;
+    $('entry-pay-btn').innerHTML = `${renderPayBadge(pay.id, 15)}<span>${pay.name}</span>`;
+    $('entry-photo-btn').classList.toggle('active', state.entryPhotos.length > 0);
+    $('entry-photo-btn').innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-5-5L5 19"/></svg>${state.entryPhotos.length ? `<span class="num">${state.entryPhotos.length}</span>` : ''}`;
+  }
+
+  // 日历 + 时间选择弹层
+  function openDatePickerSheet() {
+    let pickDate = state.entryDate;
+    let pickTime = state.entryTime;
+    const draw = () => {
+      const daysHtml = Array.from({ length: 31 }, (_, i) => {
+        const d = String(i + 1).padStart(2, '0');
+        const full = `2026-12-${d}`;
+        return `<button class="cal-day ${pickDate === full ? 'selected' : ''}" data-cal-d="${full}">${i + 1}</button>`;
+      }).join('');
+      $('sheet-panel').innerHTML = `
+        <div class="sheet-handle"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:15px;font-weight:800">选择日期与时间 · 2026年12月</span>
+          <span class="num" style="font-size:12px;color:var(--app-accent);font-weight:700">${pickDate} ${pickTime}</span>
+        </div>
+        <div class="cal-quick">
+          <button class="cal-quick-btn ${pickDate==='2026-12-29'?'active':''}" data-qd="2026-12-29">今天 (29日)</button>
+          <button class="cal-quick-btn ${pickDate==='2026-12-28'?'active':''}" data-qd="2026-12-28">昨天 (28日)</button>
+          <button class="cal-quick-btn ${pickDate==='2026-12-27'?'active':''}" data-qd="2026-12-27">前天 (27日)</button>
+        </div>
+        <div class="cal-grid">
+          <span class="cal-dow">日</span><span class="cal-dow">一</span><span class="cal-dow">二</span><span class="cal-dow">三</span><span class="cal-dow">四</span><span class="cal-dow">五</span><span class="cal-dow">六</span>
+          <span></span><span></span>
+          ${daysHtml}
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <span style="font-size:12.5px;color:var(--app-text-2)">时间</span>
+          <input type="time" id="cal-time-input" value="${pickTime}" class="remark-input num" style="flex:0 0 120px;height:34px;text-align:center;font-weight:700" />
+        </div>
+        <button class="primary-btn" id="cal-confirm">确认时间</button>
+      `;
+      document.querySelectorAll('[data-qd]').forEach(b => b.onclick = () => { pickDate = b.dataset.qd; draw(); });
+      document.querySelectorAll('[data-cal-d]').forEach(b => b.onclick = () => { pickDate = b.dataset.calD; draw(); });
+      $('cal-time-input').onchange = (e) => { pickTime = e.target.value || '11:39'; };
+      $('cal-confirm').onclick = () => {
+        state.entryDate = pickDate;
+        state.entryTime = $('cal-time-input').value || pickTime;
+        closeSheet();
+        renderEntryPage();
+      };
+    };
+    draw();
+    $('sheet-backdrop').classList.add('open');
+  }
+
+  // 带图标支付方式选择弹层
+  function openPayPickerSheet() {
+    $('sheet-panel').innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <span style="font-size:16px;font-weight:800">选择支付方式</span>
+        <span style="font-size:12px;color:var(--app-text-3)">按账本可自定义</span>
+      </div>
+      <div class="pay-grid">
+        ${PAY_METHODS.map(p => `
+          <button class="pay-option ${p.id === state.entryPayId ? 'active' : ''}" data-pick-pay="${p.id}">
+            ${renderPayBadge(p.id, 28)}
+            <div style="text-align:left">
+              <div style="font-size:13.5px;font-weight:700">${p.name}</div>
+              <div style="font-size:10.5px;color:var(--app-text-3)">${p.desc}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    $('sheet-backdrop').classList.add('open');
+    document.querySelectorAll('[data-pick-pay]').forEach(btn => {
+      btn.onclick = () => { state.entryPayId = btn.dataset.pickPay; closeSheet(); renderEntryPage(); };
+    });
+  }
+
+  // 模拟相册/拍照选择小票弹层
+  function openPhotoPickerSheet() {
+    $('sheet-panel').innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span style="font-size:15px;font-weight:800">添加账单图片附件（最多 3 张）</span>
+        <span style="font-size:11.5px;color:var(--app-text-3)">本地压缩即显</span>
+      </div>
+      <div class="gallery-row" style="margin-bottom:12px">
+        ${SAMPLE_PHOTOS.map(p => {
+          const picked = state.entryPhotos.includes(p.id);
+          return `
+            <div class="gallery-card" data-toggle-photo="${p.id}" style="border-width:${picked?'2px':'1px'};border-color:${picked?'var(--app-accent)':'var(--app-stroke)'}">
+              ${renderReceiptSvg(p.id, true)}
+              <div class="gallery-caption">${picked ? '✓ 已选' : p.title}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <button class="primary-btn" id="photo-pick-done">完成 (${state.entryPhotos.length})</button>
+    `;
+    $('sheet-backdrop').classList.add('open');
+    document.querySelectorAll('[data-toggle-photo]').forEach(el => {
+      el.onclick = () => {
+        const pid = el.dataset.togglePhoto;
+        if (state.entryPhotos.includes(pid)) state.entryPhotos = state.entryPhotos.filter(x => x !== pid);
+        else if (state.entryPhotos.length < 3) state.entryPhotos.push(pid);
+        openPhotoPickerSheet();
+      };
+    });
+    $('photo-pick-done').onclick = () => { closeSheet(); renderEntryPage(); };
+  }
+
+  function submitEntry(keepOpen) {
+    const cents = evalExpr(state.entryExpr);
+    if (cents <= 0) { showToast('请输入大于 0 的金额'); return; }
+    if (state.entryEditId) {
+      const t = bills.find(x => x.id === state.entryEditId);
+      if (t) {
+        t.type = state.entryType; t.cents = cents; t.catId = state.entryCatId;
+        t.payId = state.entryPayId; t.date = state.entryDate; t.time = state.entryTime;
+        t.remark = $('entry-remark').value.trim(); t.photos = [...state.entryPhotos];
+      }
+      $('page-entry').classList.remove('open');
+      render();
+      showToast('已更新账单');
+      return;
+    }
+    bills.unshift({
+      id: String(Date.now()), bookId: state.bookId, type: state.entryType, cents,
+      date: state.entryDate, time: state.entryTime, catId: state.entryCatId,
+      payId: state.entryPayId, merchant: '', remark: $('entry-remark').value.trim(),
+      source: 'manual', photos: [...state.entryPhotos], member: '我'
+    });
+    render();
+    if (keepOpen) {
+      state.entryExpr = ''; state.entryPhotos = []; $('entry-remark').value = '';
+      renderEntryPage();
+      showToast('已记一笔，继续下一笔');
+    } else {
+      $('page-entry').classList.remove('open');
+      showToast('已记一笔');
+    }
+  }
+
+  $('entry-cancel').onclick = () => $('page-entry').classList.remove('open');
+  $('entry-type-exp').onclick = () => { state.entryType = 'expense'; renderEntryPage(); };
+  $('entry-type-inc').onclick = () => { state.entryType = 'income'; renderEntryPage(); };
+  $('entry-date-btn').onclick = openDatePickerSheet;
+  $('entry-pay-btn').onclick = openPayPickerSheet;
+  $('entry-photo-btn').onclick = openPhotoPickerSheet;
+
+  $('entry-kb').addEventListener('click', (e) => {
+    const btn = e.target.closest('.kb-key'); if (!btn) return;
+    const k = btn.dataset.k;
+    if (k === 'done') return submitEntry(false);
+    if (k === 'again') return submitEntry(true);
+    if (k === 'del') state.entryExpr = state.entryExpr.slice(0, -1);
+    else if (k === '+' || k === '-') {
+      if (!state.entryExpr) return;
+      state.entryExpr = /[+-]$/.test(state.entryExpr) ? state.entryExpr.slice(0, -1) + k : state.entryExpr + k;
+    } else if (k === '.') {
+      const seg = state.entryExpr.split(/[+-]/).pop();
+      if (!seg.includes('.')) state.entryExpr += (seg === '' ? '0.' : '.');
+    } else {
+      const seg = state.entryExpr.split(/[+-]/).pop();
+      if ((seg.includes('.') && seg.split('.')[1].length >= 2) || seg.length >= 7) return;
+      state.entryExpr += k;
+    }
+    renderEntryPage();
+  });
+
+  // 我的页面（清爽无同步卡片噪点）
+  function openProfilePage() {
+    $('profile-body').innerHTML = `
+      <div class="card glass profile-card">
+        <div class="profile-avatar-lg">林</div>
+        <div style="flex:1">
+          <div style="font-size:17px;font-weight:800">阿林</div>
+          <div style="font-size:12px;color:var(--app-text-2);margin-top:3px">两钱烟火，三餐四季。</div>
+        </div>
+        <span style="font-size:12px;color:var(--app-text-3)">编辑 ›</span>
+      </div>
+
+      <div class="card glass menu-group">
+        <div class="menu-row" id="pm-books"><span>账本管理与共享成员</span><span class="menu-sub">${BOOKS.length} 个账本 ›</span></div>
+        <div class="menu-row" id="pm-cats"><span>分类与支付方式</span><span class="menu-sub">按账本独立配置 ›</span></div>
+        <div class="menu-row" id="pm-import"><span>账单导入（小米钱包 / 鲨鱼记账）</span><span class="menu-sub">分类映射 · 支持撤销 ›</span></div>
+      </div>
+
+      <div class="card glass menu-group">
+        <div class="menu-row" id="pm-mode"><span>深色模式</span><span class="menu-sub">${state.mode === 'dark' ? '已开启' : '浅色'} ›</span></div>
+        <div class="menu-row" id="pm-accent"><span>主题强调色</span><span class="menu-sub">${{teal:'海盐青瓷',blue:'清爽蓝',amber:'柔和琥珀',charcoal:'极简炭黑'}[state.accent]} ›</span></div>
+      </div>
+    `;
+    $('page-profile').classList.add('open');
+    $('pm-books').onclick = () => { $('page-profile').classList.remove('open'); openBooksPage(); };
+    $('pm-cats').onclick = () => showToast('按当前账本管理扁平分类与带图标支付方式');
+    $('pm-import').onclick = () => showToast('解析 CSV -> 分类/支付方式映射预览 -> 去重入库');
+    $('pm-mode').onclick = () => { state.mode = state.mode === 'dark' ? 'light' : 'dark'; syncDebugButtons(); render(); openProfilePage(); };
+    $('pm-accent').onclick = () => {
+      const order = ['teal', 'blue', 'amber', 'charcoal'];
+      state.accent = order[(order.indexOf(state.accent) + 1) % order.length];
+      syncDebugButtons(); render(); openProfilePage();
+    };
+  }
+  $('profile-back').onclick = () => $('page-profile').classList.remove('open');
+
+  // 搜索页
+  function openSearchPage() {
+    $('search-input').value = state.searchQuery;
+    renderSearchResults();
+    $('page-search').classList.add('open');
+  }
+
+  function renderSearchResults() {
+    const q = state.searchQuery.trim().toLowerCase();
+    const filters = [
+      { id: 'all', label: '全部' }, { id: 'expense', label: '仅支出' }, { id: 'income', label: '仅收入' },
+      { id: 'pm_wx', label: '微信' }, { id: 'pm_ali', label: '支付宝' }, { id: 'pm_cmb', label: '招行卡' }
+    ];
+    $('search-filters').innerHTML = filters.map(f =>
+      `<button class="scope-pill ${state.searchFilter === f.id ? 'active' : ''}" style="border:1px solid var(--app-stroke)" data-sf="${f.id}">${f.label}</button>`
+    ).join('');
+    document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { state.searchFilter = b.dataset.sf; renderSearchResults(); });
+
+    const book = getBook();
+    const matched = bills.filter(b => b.bookId === book.id).filter(b => {
+      if (state.searchFilter === 'expense' && b.type !== 'expense') return false;
+      if (state.searchFilter === 'income' && b.type !== 'income') return false;
+      if (state.searchFilter.startsWith('pm_') && b.payId !== state.searchFilter) return false;
+      if (!q) return true;
+      return getCat(b.catId).name.toLowerCase().includes(q)
+        || b.remark.toLowerCase().includes(q)
+        || b.merchant.toLowerCase().includes(q)
+        || getPay(b.payId).name.toLowerCase().includes(q);
+    }).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+    const sumExp = matched.filter(x => x.type === 'expense').reduce((s, x) => s + x.cents, 0);
+    const sumInc = matched.filter(x => x.type === 'income').reduce((s, x) => s + x.cents, 0);
+
+    $('search-results').innerHTML = `
+      <div style="font-size:12px;color:var(--app-text-2);margin-bottom:10px;display:flex;justify-content:space-between">
+        <span>命中 <strong class="num">${matched.length}</strong> 笔</span>
+        <span class="num">支 ¥${fmtMoney(sumExp)} · 收 ¥${fmtMoney(sumInc)}</span>
+      </div>
+      ${matched.length ? `<div class="card glass bill-list-card">${matched.map(b => renderBillRow(b, book.type === 'shared')).join('')}</div>` : `<div class="empty-state">没有匹配的账单</div>`}
+    `;
+    bindBillRowClicks();
+  }
+  $('search-input').oninput = (e) => { state.searchQuery = e.target.value; renderSearchResults(); };
+  $('search-close').onclick = () => $('page-search').classList.remove('open');
+
+  // 主导航绑定
+  $('tab-bills').onclick = () => { state.activeTab = 'bills'; render(); };
+  $('tab-stats').onclick = () => { state.activeTab = 'stats'; render(); };
+  $('btn-quick-add').onclick = () => openEntryPage(null);
+  $('btn-open-books').onclick = openBooksSheet;
+  $('btn-open-profile').onclick = openProfilePage;
+  $('btn-open-search').onclick = openSearchPage;
+
+  // 外部调试条
+  function syncDebugButtons() {
+    document.querySelectorAll('#dbg-mode .dbg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+    document.querySelectorAll('#dbg-accent .dbg-btn').forEach(b => b.classList.toggle('active', b.dataset.accent === state.accent));
+  }
+  $('dbg-mode').onclick = (e) => {
+    const b = e.target.closest('.dbg-btn'); if (!b) return;
+    state.mode = b.dataset.mode; syncDebugButtons(); render();
+    if ($('page-entry').classList.contains('open')) renderEntryPage();
+    if ($('page-profile').classList.contains('open')) openProfilePage();
+  };
+  $('dbg-accent').onclick = (e) => {
+    const b = e.target.closest('.dbg-btn'); if (!b) return;
+    state.accent = b.dataset.accent; syncDebugButtons(); render();
+    if ($('page-entry').classList.contains('open')) renderEntryPage();
+    if ($('page-profile').classList.contains('open')) openProfilePage();
+  };
+  $('dbg-jump').onclick = (e) => {
+    const b = e.target.closest('.dbg-btn'); if (!b) return;
+    const j = b.dataset.jump;
+    closeAllOverlays();
+    if (j === 'home') { state.activeTab = 'bills'; render(); }
+    else if (j === 'stats') { state.activeTab = 'stats'; render(); }
+    else if (j === 'entry') { openEntryPage(null); }
+    else if (j === 'books') { openBooksPage(); }
+    else if (j === 'members') { openMembersPage('b_family'); }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

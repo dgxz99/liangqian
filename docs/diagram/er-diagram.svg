@@ -1,0 +1,336 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 880">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: #ffffff;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8, 51, 68, 0.45);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6, 78, 59, 0.45);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76, 29, 149, 0.45);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120, 53, 15, 0.35);
+      --color-accent-stroke: #fbbf24;
+    }
+    text {
+      font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+  </style>
+
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="var(--arrow)"/>
+    </marker>
+  </defs>
+
+  <!-- 1. Background + Grid -->
+  <rect width="100%" height="100%" fill="var(--bg)"/>
+  <rect width="100%" height="100%" fill="url(#grid)"/>
+
+  <!-- 2. Domain Group Boundaries -->
+  <!-- Group A: Auth & Collaboration -->
+  <rect x="30" y="84" width="280" height="726" rx="12" fill="none" stroke="var(--color-primary-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="46" y="106" fill="var(--color-primary-stroke)" font-size="11" font-weight="700">A. 账号与共享权限（3 表）</text>
+
+  <!-- Group B: Core Bookkeeping Entities -->
+  <rect x="340" y="84" width="600" height="726" rx="12" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="356" y="106" fill="var(--color-secondary-stroke)" font-size="11" font-weight="700">B. 核心同步业务实体（6 表 · 前后端同构 · LWW + 软删除）</text>
+
+  <!-- Group C: Media Attachments -->
+  <rect x="970" y="84" width="320" height="350" rx="12" fill="none" stroke="var(--color-accent-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="986" y="106" fill="var(--color-accent-stroke)" font-size="11" font-weight="700">C. 媒体与图片附件（2 表）</text>
+
+  <!-- Group D: Sync Infrastructure -->
+  <rect x="970" y="454" width="320" height="356" rx="12" fill="none" stroke="var(--color-tertiary-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="986" y="476" fill="var(--color-tertiary-stroke)" font-size="11" font-weight="700">D. 同步事件与幂等（3 表）</text>
+
+  <!-- 3. Relationship Lines (Clean Orthogonal Routing) -->
+  <!-- users -> account_books (owner_user_id) -->
+  <line x1="290" y1="186" x2="365" y2="186" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="327" y="179" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">1 : N</text>
+
+  <!-- users -> account_book_members -->
+  <line x1="170" y1="312" x2="170" y2="352" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="188" y="336" fill="var(--text-muted)" font-size="8.5">1:N</text>
+
+  <!-- account_books -> account_book_members -->
+  <path d="M 365 258 L 325 258 L 325 426 L 292 426" fill="none" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <!-- account_books -> account_book_invites -->
+  <path d="M 365 276 L 318 276 L 318 656 L 292 656" fill="none" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+  <!-- account_books -> categories / payment_methods / budgets / import_batches / bills -->
+  <!-- to bills (right) -->
+  <line x1="615" y1="216" x2="660" y2="216" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="637" y="209" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">1:N</text>
+
+  <!-- to categories (down) -->
+  <line x1="490" y1="300" x2="490" y2="334" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+  <!-- to payment_methods (down-left bus) -->
+  <path d="M 365 290 L 352 290 L 352 574 L 365 574" fill="none" stroke="var(--arrow)" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <!-- to budgets & import_batches -->
+  <path d="M 615 280 L 638 280 L 638 566 L 660 566" fill="none" stroke="var(--arrow)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M 615 290 L 630 290 L 630 718 L 660 718" fill="none" stroke="var(--arrow)" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <!-- categories -> bills -->
+  <path d="M 615 404 L 646 404 L 646 310 L 660 310" fill="none" stroke="var(--arrow)" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <!-- payment_methods -> bills -->
+  <path d="M 615 588 L 646 588 L 646 340 L 660 340" fill="none" stroke="var(--arrow)" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <!-- import_batches -> bills (clean right-side route) -->
+  <path d="M 920 718 L 932 718 L 932 428 L 921 428" fill="none" stroke="var(--arrow)" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+  <!-- bills -> bill_attachments -->
+  <line x1="920" y1="354" x2="990" y2="354" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="955" y="347" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">1:N</text>
+
+  <!-- media_assets -> bill_attachments -->
+  <line x1="1130" y1="286" x2="1130" y2="310" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+  <!-- account_books -> media_assets (cover, routed cleanly above regions) -->
+  <path d="M 550 124 L 550 72 L 1130 72 L 1130 124" fill="none" stroke="var(--arrow)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+  <!-- account_books -> sync tables -->
+  <path d="M 920 462 L 954 462 L 954 532 L 990 532" fill="none" stroke="var(--arrow)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M 954 532 L 954 640 L 990 640" fill="none" stroke="var(--arrow)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M 954 640 L 954 748 L 990 748" fill="none" stroke="var(--arrow)" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <!-- 4 & 5 & 6. Entity Boxes -->
+  <!-- === GROUP A === -->
+  <!-- users -->
+  <g transform="translate(50, 124)">
+    <rect width="240" height="188" rx="8" fill="var(--mask)"/>
+    <rect width="240" height="188" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+    <text x="120" y="24" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">users（用户）</text>
+    <line x1="0" y1="34" x2="240" y2="34" stroke="var(--color-primary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid (UUIDv7)</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">UK  username : varchar(64)</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">UK  email : varchar(254)</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    password_hash : varchar(255)</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">    nickname / bio / gender</text>
+    <text x="12" y="132" fill="var(--text-muted)" font-size="9">FK  avatar_asset_id : uuid</text>
+    <text x="12" y="148" fill="var(--text-muted)" font-size="9">    token_version : int</text>
+    <text x="12" y="164" fill="var(--text-muted)" font-size="9">    status : active | cancelled</text>
+    <text x="12" y="179" fill="var(--text-muted)" font-size="8.5">    created_at / updated_at</text>
+  </g>
+
+  <!-- account_book_members -->
+  <g transform="translate(50, 352)">
+    <rect width="240" height="172" rx="8" fill="var(--mask)"/>
+    <rect width="240" height="172" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+    <text x="120" y="24" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">account_book_members</text>
+    <line x1="0" y1="34" x2="240" y2="34" stroke="var(--color-primary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  account_book_id : uuid (UK)</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">FK  user_id : uuid (UK)</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    role : owner | admin | member</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">    member_nickname : varchar(64)</text>
+    <text x="12" y="132" fill="var(--text-muted)" font-size="9">    status : active | removed</text>
+    <text x="12" y="148" fill="var(--text-muted)" font-size="9">    remove_reason : varchar(32)</text>
+    <text x="12" y="163" fill="var(--text-muted)" font-size="8.5">    joined_at / updated_at</text>
+  </g>
+
+  <!-- account_book_invites -->
+  <g transform="translate(50, 560)">
+    <rect width="240" height="176" rx="8" fill="var(--mask)"/>
+    <rect width="240" height="176" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+    <text x="120" y="24" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">account_book_invites</text>
+    <line x1="0" y1="34" x2="240" y2="34" stroke="var(--color-primary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  account_book_id : uuid</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">UK  invite_token : varchar(128)</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    role : admin | member</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">FK  inviter_user_id / invitee</text>
+    <text x="12" y="132" fill="var(--text-muted)" font-size="9">    status : pending | accepted</text>
+    <text x="12" y="148" fill="var(--text-muted)" font-size="9">             | revoked | expired</text>
+    <text x="12" y="165" fill="var(--text-muted)" font-size="8.5">    expired_at / accepted_at</text>
+  </g>
+
+  <!-- === GROUP B === -->
+  <!-- account_books -->
+  <g transform="translate(365, 124)">
+    <rect width="250" height="176" rx="8" fill="var(--mask)"/>
+    <rect width="250" height="176" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+    <text x="125" y="24" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">account_books（账本）</text>
+    <line x1="0" y1="34" x2="250" y2="34" stroke="var(--color-secondary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid (UUIDv7)</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">    name / description</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">    type : personal | shared</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">FK  owner_user_id : uuid</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">FK  cover_asset_id : uuid</text>
+    <text x="12" y="132" fill="var(--text-muted)" font-size="9">    sort_order : int</text>
+    <text x="12" y="148" fill="var(--text-muted)" font-size="9">    updated_at / deleted_at</text>
+    <text x="12" y="165" fill="var(--text-muted)" font-size="8.5">*本地扩展: sync_scope</text>
+  </g>
+
+  <!-- categories -->
+  <g transform="translate(365, 334)">
+    <rect width="250" height="176" rx="8" fill="var(--mask)"/>
+    <rect width="250" height="176" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+    <text x="125" y="24" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">categories（账本分类）</text>
+    <line x1="0" y1="34" x2="250" y2="34" stroke="var(--color-secondary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  account_book_id : uuid</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">    transaction_type : exp | inc</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    name : varchar(64)</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">    icon_key / color_key</text>
+    <text x="12" y="132" fill="var(--text-muted)" font-size="9">    sort_order : int</text>
+    <text x="12" y="148" fill="var(--text-muted)" font-size="9">    is_archived : boolean</text>
+    <text x="12" y="165" fill="var(--text-muted)" font-size="8.5">    updated_at / deleted_at</text>
+  </g>
+
+  <!-- payment_methods -->
+  <g transform="translate(365, 540)">
+    <rect width="250" height="162" rx="8" fill="var(--mask)"/>
+    <rect width="250" height="162" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+    <text x="125" y="24" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">payment_methods（支付方式）</text>
+    <line x1="0" y1="34" x2="250" y2="34" stroke="var(--color-secondary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  account_book_id : uuid</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">    name : varchar(64)</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    icon_key : varchar(64)</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">    sort_order : int</text>
+    <text x="12" y="132" fill="var(--text-muted)" font-size="9">    is_archived : boolean</text>
+    <text x="12" y="149" fill="var(--text-muted)" font-size="8.5">    updated_at / deleted_at</text>
+  </g>
+
+  <!-- bills -->
+  <g transform="translate(660, 124)">
+    <rect width="260" height="354" rx="8" fill="var(--mask)"/>
+    <rect width="260" height="354" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.8"/>
+    <text x="130" y="24" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">bills（核心账单）</text>
+    <line x1="0" y1="34" x2="260" y2="34" stroke="var(--color-secondary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid (UUIDv7)</text>
+    <text x="12" y="70" fill="var(--text-muted)" font-size="9">FK  account_book_id : uuid</text>
+    <text x="12" y="88" fill="var(--text-muted)" font-size="9">    transaction_type : exp | inc</text>
+    <text x="12" y="106" fill="var(--text)" font-size="9.5" font-weight="600">    amount_cents : bigint (整数分)</text>
+    <text x="12" y="124" fill="var(--text-muted)" font-size="9">    occurred_at : timestamptz</text>
+    <text x="12" y="142" fill="var(--text-muted)" font-size="9">FK  category_id : uuid (可空)</text>
+    <text x="12" y="160" fill="var(--text-muted)" font-size="9">FK  payment_method_id : uuid</text>
+    <text x="12" y="178" fill="var(--text-muted)" font-size="9">    merchant : varchar(128)</text>
+    <text x="12" y="196" fill="var(--text-muted)" font-size="9">    remark : varchar(512)</text>
+    <text x="12" y="214" fill="var(--text-muted)" font-size="9">    source : manual | import_*</text>
+    <text x="12" y="232" fill="var(--text-muted)" font-size="9">             | auto_capture | ocr</text>
+    <text x="12" y="250" fill="var(--text-muted)" font-size="9">    external_ref : varchar(128)</text>
+    <text x="12" y="268" fill="var(--text-muted)" font-size="9">    dedup_hash : varchar(64)</text>
+    <text x="12" y="286" fill="var(--text-muted)" font-size="9">FK  import_batch_id : uuid</text>
+    <text x="12" y="304" fill="var(--text-muted)" font-size="9">    created_by / updated_by</text>
+    <text x="12" y="322" fill="var(--text-muted)" font-size="9">    created_at / updated_at</text>
+    <text x="12" y="340" fill="var(--text-muted)" font-size="9">    deleted_at : timestamptz</text>
+  </g>
+
+  <!-- budgets -->
+  <g transform="translate(660, 504)">
+    <rect width="260" height="130" rx="8" fill="var(--mask)"/>
+    <rect width="260" height="130" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+    <text x="130" y="24" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">budgets（月度预算配置）</text>
+    <line x1="0" y1="34" x2="260" y2="34" stroke="var(--color-secondary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  account_book_id : uuid (UK)</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">UK  budget_scope_key (DEFAULT|YM)</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    amount_cents : bigint</text>
+    <text x="12" y="117" fill="var(--text-muted)" font-size="8.5">    updated_by / updated_at / del</text>
+  </g>
+
+  <!-- import_batches -->
+  <g transform="translate(660, 654)">
+    <rect width="260" height="136" rx="8" fill="var(--mask)"/>
+    <rect width="260" height="136" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+    <text x="130" y="24" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">import_batches（导入批次）</text>
+    <line x1="0" y1="34" x2="260" y2="34" stroke="var(--color-secondary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  account_book_id : uuid</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">    source / file_name</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    imported_count / skipped_count</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">    rolled_back_at : timestamptz</text>
+  </g>
+
+  <!-- === GROUP C: Media === -->
+  <!-- media_assets -->
+  <g transform="translate(990, 124)">
+    <rect width="280" height="162" rx="8" fill="var(--mask)"/>
+    <rect width="280" height="162" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+    <text x="140" y="24" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">media_assets（媒体资源）</text>
+    <line x1="0" y1="34" x2="280" y2="34" stroke="var(--color-accent-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  owner_user_id / account_book_id</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">    usage_type : avatar|cover|bill</text>
+    <text x="12" y="100" fill="var(--text-muted)" font-size="9">    sha256 : varchar(64)</text>
+    <text x="12" y="116" fill="var(--text-muted)" font-size="9">    storage_key : varchar(255)</text>
+    <text x="12" y="132" fill="var(--text-muted)" font-size="9">    mime_type / size_bytes / w × h</text>
+    <text x="12" y="149" fill="var(--text-muted)" font-size="8.5">*本地扩展: local_path / upload_status</text>
+  </g>
+
+  <!-- bill_attachments -->
+  <g transform="translate(990, 310)">
+    <rect width="280" height="106" rx="8" fill="var(--mask)"/>
+    <rect width="280" height="106" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+    <text x="140" y="24" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">bill_attachments（账单图片关联）</text>
+    <line x1="0" y1="34" x2="280" y2="34" stroke="var(--color-accent-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="52" fill="var(--text)" font-size="9.5" font-weight="700">PK  id : uuid</text>
+    <text x="12" y="68" fill="var(--text-muted)" font-size="9">FK  account_book_id / bill_id / asset_id</text>
+    <text x="12" y="84" fill="var(--text-muted)" font-size="9">    sort_order / updated_at / deleted_at</text>
+  </g>
+
+  <!-- === GROUP D: Sync Infra === -->
+  <!-- account_book_event_cursor -->
+  <g transform="translate(990, 492)">
+    <rect width="280" height="86" rx="8" fill="var(--mask)"/>
+    <rect width="280" height="86" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+    <text x="140" y="22" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">account_book_event_cursor</text>
+    <line x1="0" y1="31" x2="280" y2="31" stroke="var(--color-tertiary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="48" fill="var(--text)" font-size="9" font-weight="700">PK  account_book_id : uuid</text>
+    <text x="12" y="64" fill="var(--text-muted)" font-size="9">    next_seq / min_available_seq</text>
+    <text x="12" y="78" fill="var(--text-muted)" font-size="8.5">    updated_at : timestamptz</text>
+  </g>
+
+  <!-- account_book_events -->
+  <g transform="translate(990, 594)">
+    <rect width="280" height="106" rx="8" fill="var(--mask)"/>
+    <rect width="280" height="106" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+    <text x="140" y="22" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">account_book_events（事件流水）</text>
+    <line x1="0" y1="31" x2="280" y2="31" stroke="var(--color-tertiary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="48" fill="var(--text)" font-size="9" font-weight="700">PK  id : bigint</text>
+    <text x="12" y="64" fill="var(--text-muted)" font-size="9">UK  (account_book_id, seq)</text>
+    <text x="12" y="80" fill="var(--text-muted)" font-size="9">    entity_type / entity_id / op_type</text>
+    <text x="12" y="96" fill="var(--text-muted)" font-size="9">    payload_json / client_op_id</text>
+  </g>
+
+  <!-- sync_client_operations -->
+  <g transform="translate(990, 714)">
+    <rect width="280" height="80" rx="8" fill="var(--mask)"/>
+    <rect width="280" height="80" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+    <text x="140" y="22" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">sync_client_operations（幂等去重）</text>
+    <line x1="0" y1="31" x2="280" y2="31" stroke="var(--color-tertiary-stroke)" stroke-width="0.7" stroke-opacity="0.6"/>
+    <text x="12" y="48" fill="var(--text)" font-size="9" font-weight="700">PK  (user_id, client_op_id)</text>
+    <text x="12" y="65" fill="var(--text-muted)" font-size="9">    account_book_id / status / created_at</text>
+  </g>
+
+  <!-- 7. Legend -->
+  <g transform="translate(30, 832)">
+    <rect x="0" y="0" width="12" height="12" rx="3" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.2"/>
+    <text x="18" y="10" fill="var(--text-muted)" font-size="9">账号与共享权限（服务端主导）</text>
+
+    <rect x="200" y="0" width="12" height="12" rx="3" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.2"/>
+    <text x="218" y="10" fill="var(--text-muted)" font-size="9">核心业务实体（前后端同构 · UUIDv7 · LWW）</text>
+
+    <rect x="468" y="0" width="12" height="12" rx="3" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.2"/>
+    <text x="486" y="10" fill="var(--text-muted)" font-size="9">媒体与图片附件</text>
+
+    <rect x="605" y="0" width="12" height="12" rx="3" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.2"/>
+    <text x="623" y="10" fill="var(--text-muted)" font-size="9">服务端同步事件与幂等表</text>
+
+    <text x="790" y="10" fill="var(--text-muted)" font-size="9">客户端另含本地专属表: sync_outbox · sync_cursors · local_book_members</text>
+  </g>
+
+  <!-- 8. Title Block -->
+  <text x="30" y="38" fill="var(--text)" font-size="18" font-weight="700">两钱（LIANGQIAN）核心数据模型 ER 图</text>
+  <text x="30" y="58" fill="var(--text-muted)" font-size="10.5">14 张服务端核心表 · 全量 UUIDv7 主键 · 金额整数分 · 软删除墓碑</text>
+</svg>

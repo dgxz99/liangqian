@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 730">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-grid: #e2e8f0;
+      --mask: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(6,182,212,0.12);
+      --color-primary-stroke: #0891b2;
+      --color-secondary-fill: rgba(5,150,105,0.12);
+      --color-secondary-stroke: #059669;
+      --color-tertiary-fill: rgba(124,58,237,0.12);
+      --color-tertiary-stroke: #7c3aed;
+      --color-accent-fill: rgba(217,119,6,0.12);
+      --color-accent-stroke: #d97706;
+      --color-highlight-fill: rgba(59,130,246,0.12);
+      --color-highlight-stroke: #3b82f6;
+      --color-neutral-fill: rgba(100,116,139,0.12);
+      --color-neutral-stroke: #64748b;
+    }
+    text {
+      font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+  </style>
+
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="var(--arrow)"/>
+    </marker>
+    <marker id="arrow-hi" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+  </defs>
+
+  <!-- 1. Background + Grid -->
+  <rect width="100%" height="100%" fill="var(--bg)"/>
+  <rect width="100%" height="100%" fill="url(#grid)"/>
+
+  <!-- 2. Sub-region Boundaries -->
+  <!-- Book & Collaboration Flow -->
+  <rect x="34" y="290" width="242" height="388" rx="12" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1.1" stroke-dasharray="6,4"/>
+  <text x="48" y="309" fill="var(--color-secondary-stroke)" font-size="10" font-weight="700">账本与共享协作流</text>
+
+  <!-- Entry Sheet Tools -->
+  <rect x="530" y="290" width="256" height="296" rx="12" fill="none" stroke="var(--color-accent-stroke)" stroke-width="1.1" stroke-dasharray="6,4"/>
+  <text x="560" y="309" fill="var(--color-accent-stroke)" font-size="10" font-weight="700">记一笔快捷弹层组件</text>
+
+  <!-- 3. Connections -->
+  <!-- Shell -> 3 Primary Destinations -->
+  <path d="M 610 140 L 610 162 L 240 162 L 240 184" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+  <line x1="658" y1="140" x2="658" y2="184" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+  <path d="M 706 140 L 706 162 L 1010 162 L 1010 184" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+
+  <!-- 明细首页 -> 账本快切抽屉 (left trunk) -->
+  <path d="M 155 248 L 155 322" fill="none" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="163" y="274" fill="var(--text-muted)" font-size="8.5">左上角账本胶囊</text>
+
+  <!-- 账本协作纵向链 -->
+  <line x1="155" y1="378" x2="155" y2="412" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="164" y="399" fill="var(--text-muted)" font-size="8.5">管理 / 新建</text>
+
+  <line x1="155" y1="468" x2="155" y2="504" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="164" y="490" fill="var(--text-muted)" font-size="8.5">共享账本</text>
+
+  <line x1="155" y1="560" x2="155" y2="598" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="164" y="583" fill="var(--text-muted)" font-size="8.5">生成邀请</text>
+
+  <!-- 明细首页 -> 预算 / 搜索 / 我的 (trunk at x=300) -->
+  <path d="M 300 248 L 300 532 L 320 532" fill="none" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="300" y1="350" x2="320" y2="350" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="300" y1="440" x2="320" y2="440" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="312" y="274" fill="var(--text-muted)" font-size="8.5">顶栏与汇总卡入口</text>
+
+  <!-- 记一笔 -> 3 快捷弹层组件 (trunk at x=545) -->
+  <path d="M 658 248 L 658 274 L 545 274 L 545 532 L 560 532" fill="none" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="545" y1="350" x2="560" y2="350" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="545" y1="440" x2="560" y2="440" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+  <!-- 本地统计 -> 分类明细下钻页 -> 半屏账单详情抽屉 -> 全屏图片灯箱预览 -->
+  <line x1="1010" y1="248" x2="1010" y2="322" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="1020" y="274" fill="var(--text-muted)" font-size="8.5">点击分类排行</text>
+
+  <line x1="1010" y1="378" x2="1010" y2="434" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="1020" y="410" fill="var(--text-muted)" font-size="8.5">点击任意账单</text>
+
+  <line x1="1010" y1="498" x2="1010" y2="554" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="1020" y="530" fill="var(--text-muted)" font-size="8.5">点击图片画廊</text>
+
+  <!-- 明细首页 / 搜索结果 -> 半屏账单详情抽屉 (clean right-corridor x=516 & lower lane y=618) -->
+  <path d="M 380 248 L 380 278 L 516 278 L 516 618 L 818 618 L 818 476 L 856 476" fill="none" stroke="var(--arrow)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="504" y1="440" x2="516" y2="440" stroke="var(--arrow)" stroke-width="1.4"/>
+  <text x="668" y="611" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">点击流水 / 搜索结果账单</text>
+
+  <!-- 半屏账单详情抽屉 -> 记一笔（编辑回填） -->
+  <path d="M 858 452 L 806 452 L 806 216 L 792 216" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="1.4" stroke-dasharray="5,3" marker-end="url(#arrow-hi)"/>
+  <text x="814" y="346" fill="var(--color-highlight-stroke)" font-size="8.5">编辑</text>
+
+  <!-- 4 & 5 & 6. Boxes -->
+  <!-- Row 1: Shell -->
+  <rect x="430" y="82" width="456" height="58" rx="10" fill="var(--mask)"/>
+  <rect x="430" y="82" width="456" height="58" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.8"/>
+  <text x="658" y="106" fill="var(--text)" font-size="12.5" font-weight="700" text-anchor="middle">主框架 Shell（底部悬浮毛玻璃胶囊）</text>
+  <text x="658" y="124" fill="var(--text-muted)" font-size="9.5" text-anchor="middle">极简对称 3 项底栏：明细  |  + 记一笔  |  统计</text>
+
+  <!-- Row 2: 3 Primary Tabs -->
+  <rect x="80" y="184" width="320" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="80" y="184" width="320" height="64" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.6"/>
+  <text x="240" y="210" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">明细首页（默认首屏）</text>
+  <text x="240" y="229" fill="var(--text-muted)" font-size="9" text-anchor="middle">月度汇总 · 预算进度条 · 任意切月 · 按日流水</text>
+
+  <rect x="526" y="184" width="264" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="526" y="184" width="264" height="64" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.6"/>
+  <text x="658" y="210" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">记一笔（全屏弹层）</text>
+  <text x="658" y="229" fill="var(--text-muted)" font-size="9" text-anchor="middle">5 列分类网格 · 计算器键盘 · 再记一笔/完成</text>
+
+  <rect x="858" y="184" width="304" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="858" y="184" width="304" height="64" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.6"/>
+  <text x="1010" y="210" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">本地统计</text>
+  <text x="1010" y="229" fill="var(--text-muted)" font-size="9" text-anchor="middle">按月/年 · 趋势柱图 · 环形占比与排行</text>
+
+  <!-- Col 1: Book & Shared Flow -->
+  <rect x="52" y="322" width="206" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="52" y="322" width="206" height="56" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.4"/>
+  <text x="155" y="346" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">账本快切抽屉</text>
+  <text x="155" y="363" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">封面预览 · 快捷切换账本</text>
+
+  <rect x="52" y="412" width="206" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="52" y="412" width="206" height="56" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.4"/>
+  <text x="155" y="436" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">账本管理页</text>
+  <text x="155" y="453" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">新建三选一 · 升级共享 · 加入码</text>
+
+  <rect x="52" y="504" width="206" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="52" y="504" width="206" height="56" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.4"/>
+  <text x="155" y="528" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">成员管理页</text>
+  <text x="155" y="545" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">角色权限 · 账本称呼 · 历史成员</text>
+
+  <rect x="52" y="598" width="206" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="52" y="598" width="206" height="56" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.4"/>
+  <text x="155" y="622" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">邀请成员页</text>
+  <text x="155" y="639" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">角色选择 · 二维码 / 口令 · 撤销</text>
+
+  <!-- Col 2: Home Direct Sheets & Pages -->
+  <rect x="320" y="322" width="184" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="320" y="322" width="184" height="56" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.4"/>
+  <text x="412" y="346" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">预算设置抽屉</text>
+  <text x="412" y="363" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">默认月预算 / 当月覆盖</text>
+
+  <rect x="320" y="412" width="184" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="320" y="412" width="184" height="56" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.4"/>
+  <text x="412" y="436" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">本地搜索筛选页</text>
+  <text x="412" y="453" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">关键词 · 收支 · 支付方式</text>
+
+  <rect x="320" y="504" width="184" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="320" y="504" width="184" height="56" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.4"/>
+  <text x="412" y="528" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">我的（右上角头像）</text>
+  <text x="412" y="545" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">资料 · 导入 · 分类 · 外观</text>
+
+  <!-- Col 3: Entry Tools -->
+  <rect x="560" y="322" width="208" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="560" y="322" width="208" height="56" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.4"/>
+  <text x="664" y="346" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">日历 + 时间抽屉</text>
+  <text x="664" y="363" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">今天/昨天/前天 · 完整月历</text>
+
+  <rect x="560" y="412" width="208" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="560" y="412" width="208" height="56" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.4"/>
+  <text x="664" y="436" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">带色标支付方式抽屉</text>
+  <text x="664" y="453" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">微信 / 支付宝 / 银行卡 / 自定义</text>
+
+  <rect x="560" y="504" width="208" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="560" y="504" width="208" height="56" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.4"/>
+  <text x="664" y="528" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">本地选图 / 拍照</text>
+  <text x="664" y="545" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">美食 / 生活照 / 消费凭证多图</text>
+
+  <!-- Col 4: Stats Drilldown & Detail Loop -->
+  <rect x="858" y="322" width="304" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="858" y="322" width="304" height="56" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.4"/>
+  <text x="1010" y="346" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">分类明细下钻页</text>
+  <text x="1010" y="363" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">展示选中分类当期全部账单与汇总</text>
+
+  <rect x="858" y="434" width="304" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="858" y="434" width="304" height="64" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1010" y="460" fill="var(--text)" font-size="11.5" font-weight="700" text-anchor="middle">半屏账单详情抽屉</text>
+  <text x="1010" y="479" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">字段明细 · 1:1 图片画廊 · 编辑 / 删除</text>
+
+  <rect x="858" y="554" width="304" height="56" rx="8" fill="var(--mask)"/>
+  <rect x="858" y="554" width="304" height="56" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.4"/>
+  <text x="1010" y="578" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">全屏图片灯箱预览</text>
+  <text x="1010" y="595" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">保留原图比例 · 双指缩放 · 左右切换</text>
+
+  <!-- 7. Legend -->
+  <g transform="translate(34, 696)">
+    <rect x="0" y="0" width="12" height="12" rx="3" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.2"/>
+    <text x="18" y="10" fill="var(--text-muted)" font-size="9">主框架与记账核心流</text>
+
+    <rect x="148" y="0" width="12" height="12" rx="3" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.2"/>
+    <text x="166" y="10" fill="var(--text-muted)" font-size="9">账单与统计页面</text>
+
+    <rect x="275" y="0" width="12" height="12" rx="3" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.2"/>
+    <text x="293" y="10" fill="var(--text-muted)" font-size="9">账本与共享协作</text>
+
+    <rect x="405" y="0" width="12" height="12" rx="3" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.2"/>
+    <text x="423" y="10" fill="var(--text-muted)" font-size="9">底部快捷弹层组件</text>
+
+    <rect x="545" y="0" width="12" height="12" rx="3" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.2"/>
+    <text x="563" y="10" fill="var(--text-muted)" font-size="9">详情抽屉与灯箱预览</text>
+  </g>
+
+  <!-- 8. Title Block -->
+  <text x="34" y="38" fill="var(--text)" font-size="18" font-weight="700">两钱（LIANGQIAN）信息架构与导航流图</text>
+  <text x="34" y="58" fill="var(--text-muted)" font-size="10.5">极简 3 项悬浮毛玻璃底栏 · 右上角头像进「我的」 · 全本地毫秒级跳转</text>
+</svg>

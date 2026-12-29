@@ -1,0 +1,8 @@
+schema: spec-driven
+
+context: |
+  Project: 两钱 / 两钱记账 (LIANGQIAN) — Local-First 跨平台轻量记账应用。
+  Architecture: Flutter (Drift SQLite 为主库, 统计/预算/搜索全本地算) + Spring Boot 4 / Java 21 + PostgreSQL + Flyway + Caffeine (无 Redis) + ObjectStorage (先本地目录, 预留 RustFS/S3)。
+  Sync: 全量 UUIDv7 + 全实体 LWW + 软删除墓碑 + 统一同步网关 (/api/v1/sync/push, /api/v1/sync/pull) + 极简 WS 唤醒信号 (/ws/v1/sync)。
+  UI: 现代轻磨砂（悬浮玻璃）+ 海盐青瓷默认主色 + 浅/深色自适应 + 极简 3 项悬浮底栏 (明细 | + | 统计) + 右上角头像进「我的」；BackdropFilter 仅限全局 1~2 处静态/悬浮层，禁止用于长列表卡片。
+  Deployment Target: 轻量低配单机自托管（如 2h2g，Spring Boot mem_limit 512m, PG mem_limit 256m, 建议宿主机配置 2G Swap）。
