@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,9 +50,13 @@ final idGeneratorProvider = Provider<IdGenerator>((ref) => UuidV7Generator());
 /// UTC 时钟 Provider。
 final clockProvider = Provider<AppClock>((ref) => const SystemClock());
 
-/// 第二批云端认证边界 Provider（第一批固定为纯本地实现）。
+/// 账号认证边界 Provider（一期注入本地离线可测实现，二期直接替换为云端 HTTP 实现）。
 final authGatewayProvider = Provider<AuthGateway>(
-  (ref) => const LocalOnlyAuthGateway(),
+  (ref) => LocalPreviewAuthGateway(
+    preferences: ref.watch(preferencesServiceProvider),
+    idGenerator: ref.watch(idGeneratorProvider),
+    clock: ref.watch(clockProvider),
+  ),
 );
 
 /// 第二批云端同步引擎边界 Provider（第一批固定为无网络空操作实现）。
@@ -88,12 +94,19 @@ final bookCoverServiceProvider = Provider<BookCoverService>(
 );
 
 /// 按 `media_assets.id` 异步解析账本本地封面图片文件（缺失返回 `null`）。
-final bookCoverFileProvider = FutureProvider.family<dynamic, String>((
+final bookCoverFileProvider = FutureProvider.autoDispose.family<File?, String>((
   ref,
   assetId,
 ) {
   return ref.watch(bookCoverServiceProvider).resolveCoverFile(assetId);
 });
+
+/// 按 `media_assets.localPath` 缓存解析沙盒内账单图片文件（避免在 `build()` 内重复执行磁盘 IO）。
+final localMediaFileProvider = FutureProvider.autoDispose.family<File?, String>(
+  (ref, relativePath) {
+    return ref.watch(localMediaServiceProvider).resolveLocalFile(relativePath);
+  },
+);
 
 /// 账本仓储 Provider。
 final bookRepositoryProvider = Provider<BookRepository>(
@@ -291,8 +304,8 @@ typedef CategoryQueryArgs = ({
   bool includeArchived,
 });
 
-final bookCategoriesProvider =
-    StreamProvider.family<List<CategoryRow>, CategoryQueryArgs>((ref, args) {
+final bookCategoriesProvider = StreamProvider.autoDispose
+    .family<List<CategoryRow>, CategoryQueryArgs>((ref, args) {
       return ref
           .watch(categoryRepositoryProvider)
           .watchCategories(
@@ -305,11 +318,8 @@ final bookCategoriesProvider =
 /// 指定账本的支付方式列表流。
 typedef PaymentMethodQueryArgs = ({String bookId, bool includeArchived});
 
-final bookPaymentMethodsProvider =
-    StreamProvider.family<List<PaymentMethodRow>, PaymentMethodQueryArgs>((
-      ref,
-      args,
-    ) {
+final bookPaymentMethodsProvider = StreamProvider.autoDispose
+    .family<List<PaymentMethodRow>, PaymentMethodQueryArgs>((ref, args) {
       return ref
           .watch(paymentMethodRepositoryProvider)
           .watchPaymentMethods(
@@ -340,8 +350,8 @@ final defaultPaymentMethodIdProvider =
 /// 指定账本与月份的生效预算流（覆盖预算优先于默认预算）。
 typedef EffectiveBudgetArgs = ({String bookId, String monthKey});
 
-final effectiveBudgetProvider =
-    StreamProvider.family<EffectiveBudget?, EffectiveBudgetArgs>((ref, args) {
+final effectiveBudgetProvider = StreamProvider.autoDispose
+    .family<EffectiveBudget?, EffectiveBudgetArgs>((ref, args) {
       return ref
           .watch(budgetRepositoryProvider)
           .watchEffectiveBudget(
@@ -353,8 +363,8 @@ final effectiveBudgetProvider =
 /// 指定账本与月份的实时明细汇总与按日分组流水流。
 typedef MonthlyLedgerArgs = ({String bookId, String monthKey});
 
-final monthlyLedgerProvider =
-    StreamProvider.family<MonthlyLedgerSummary, MonthlyLedgerArgs>((ref, args) {
+final monthlyLedgerProvider = StreamProvider.autoDispose
+    .family<MonthlyLedgerSummary, MonthlyLedgerArgs>((ref, args) {
       return ref
           .watch(billRepositoryProvider)
           .watchMonthlyLedger(
@@ -364,8 +374,8 @@ final monthlyLedgerProvider =
     });
 
 /// 指定账本与月份的轻量支出/笔数流（供账本管理卡片实时显示）。
-final bookMonthStatProvider =
-    StreamProvider.family<BookMonthStat, MonthlyLedgerArgs>((ref, args) {
+final bookMonthStatProvider = StreamProvider.autoDispose
+    .family<BookMonthStat, MonthlyLedgerArgs>((ref, args) {
       return ref
           .watch(billRepositoryProvider)
           .watchBookMonthStat(
@@ -375,22 +385,18 @@ final bookMonthStatProvider =
     });
 
 /// 单笔账单完整详情流（含关联图片附件）。
-final billDetailProvider = StreamProvider.family<BillDetailData?, String>((
-  ref,
-  billId,
-) {
-  return ref.watch(billRepositoryProvider).watchBillDetail(billId);
-});
+final billDetailProvider = StreamProvider.autoDispose
+    .family<BillDetailData?, String>((ref, billId) {
+      return ref.watch(billRepositoryProvider).watchBillDetail(billId);
+    });
 
 /// 指定账本最近高频使用的非空商户列表（供记一笔展开态快捷点选）。
-final recentMerchantsProvider = FutureProvider.family<List<String>, String>((
-  ref,
-  bookId,
-) {
-  return ref
-      .watch(billRepositoryProvider)
-      .getRecentMerchants(accountBookId: bookId);
-});
+final recentMerchantsProvider = FutureProvider.autoDispose
+    .family<List<String>, String>((ref, bookId) {
+      return ref
+          .watch(billRepositoryProvider)
+          .getRecentMerchants(accountBookId: bookId);
+    });
 
 /// 统计页实时聚合查询参数。
 typedef AnalyticsQueryArgs = ({
@@ -401,8 +407,8 @@ typedef AnalyticsQueryArgs = ({
   TransactionType type,
 });
 
-final analyticsSummaryProvider =
-    StreamProvider.family<AnalyticsSummary, AnalyticsQueryArgs>((ref, args) {
+final analyticsSummaryProvider = StreamProvider.autoDispose
+    .family<AnalyticsSummary, AnalyticsQueryArgs>((ref, args) {
       return ref
           .watch(analyticsSearchRepositoryProvider)
           .watchAnalytics(
@@ -424,11 +430,8 @@ typedef CategoryDrilldownArgs = ({
   String? categoryId,
 });
 
-final categoryDrilldownProvider =
-    StreamProvider.family<List<BillListItem>, CategoryDrilldownArgs>((
-      ref,
-      args,
-    ) {
+final categoryDrilldownProvider = StreamProvider.autoDispose
+    .family<List<BillListItem>, CategoryDrilldownArgs>((ref, args) {
       return ref
           .watch(analyticsSearchRepositoryProvider)
           .watchCategoryDrilldown(
@@ -444,16 +447,16 @@ final categoryDrilldownProvider =
 /// 多条件本地搜索查询参数。
 typedef BillSearchArgs = ({String bookId, SearchFilter filter});
 
-final billSearchProvider =
-    StreamProvider.family<SearchResultSummary, BillSearchArgs>((ref, args) {
+final billSearchProvider = StreamProvider.autoDispose
+    .family<SearchResultSummary, BillSearchArgs>((ref, args) {
       return ref
           .watch(analyticsSearchRepositoryProvider)
           .watchSearch(accountBookId: args.bookId, filter: args.filter);
     });
 
 /// 指定账本的第三方导入批次历史流。
-final importBatchesProvider =
-    StreamProvider.family<List<ImportBatchRow>, String>((ref, bookId) {
+final importBatchesProvider = StreamProvider.autoDispose
+    .family<List<ImportBatchRow>, String>((ref, bookId) {
       return ref.watch(importRepositoryProvider).watchImportBatches(bookId);
     });
 

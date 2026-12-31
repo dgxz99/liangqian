@@ -174,7 +174,8 @@ class ImportRepository {
 
     var duplicateCount = 0;
     final seenInFile = <String>{};
-    final catCounts = <String, ({String rawName, TransactionType type, int count})>{};
+    final catCounts =
+        <String, ({String rawName, TransactionType type, int count})>{};
     final pmCounts = <String, int>{};
 
     for (final rec in records) {
@@ -279,18 +280,29 @@ class ImportRepository {
       final resolvedCategoryIds = <String, String?>{};
       var createdCategoriesCount = 0;
 
-      // 获取当前最大排序值
+      // 获取当前最大排序值，并建立已有/本批同名复用索引避免超长或重复插入
       final existingCats = await (db.select(
         db.categories,
       )..where((t) => t.accountBookId.equals(bookId))).get();
       var nextCatSort = existingCats.length;
+      final createdCatIdByKey = <String, String>{
+        for (final c in existingCats)
+          if (c.deletedAt == null && !c.isArchived)
+            '${c.transactionType}::${c.name.trim()}': c.id,
+      };
 
       for (final mapping in categoryMappings) {
         if (mapping.target.existingId != null) {
           resolvedCategoryIds[mapping.compositeKey] = mapping.target.existingId;
         } else if (mapping.target.createNew) {
-          final name = (mapping.target.newName ?? mapping.rawName).trim();
+          final name = _truncateName(mapping.target.newName ?? mapping.rawName);
           if (name.isEmpty) continue;
+          final dedupKey = '${mapping.type.dbValue}::$name';
+          final reusedId = createdCatIdByKey[dedupKey];
+          if (reusedId != null) {
+            resolvedCategoryIds[mapping.compositeKey] = reusedId;
+            continue;
+          }
           final newCatId = idGenerator.nextId();
           final defaultColor = mapping.type == TransactionType.income
               ? CategoryColorKey.teal.key
@@ -319,8 +331,15 @@ class ImportRepository {
             entityType: 'category',
             entityId: newCatId,
             opType: SyncOpType.upsert,
-            payload: {'id': newCatId, 'name': name, 'type': mapping.type.dbValue},
+            payload: {
+              'id': newCatId,
+              'name': name,
+              'transaction_type': mapping.type.dbValue,
+              'icon_key': defaultIcon,
+              'color_key': defaultColor,
+            },
           );
+          createdCatIdByKey[dedupKey] = newCatId;
           resolvedCategoryIds[mapping.compositeKey] = newCatId;
           createdCategoriesCount++;
         }
@@ -333,13 +352,22 @@ class ImportRepository {
         db.paymentMethods,
       )..where((t) => t.accountBookId.equals(bookId))).get();
       var nextPmSort = existingPms.length;
+      final createdPmIdByName = <String, String>{
+        for (final p in existingPms)
+          if (p.deletedAt == null && !p.isArchived) p.name.trim(): p.id,
+      };
 
       for (final mapping in paymentMethodMappings) {
         if (mapping.target.existingId != null) {
           resolvedPaymentIds[mapping.rawName] = mapping.target.existingId;
         } else if (mapping.target.createNew) {
-          final name = (mapping.target.newName ?? mapping.rawName).trim();
+          final name = _truncateName(mapping.target.newName ?? mapping.rawName);
           if (name.isEmpty) continue;
+          final reusedId = createdPmIdByName[name];
+          if (reusedId != null) {
+            resolvedPaymentIds[mapping.rawName] = reusedId;
+            continue;
+          }
           final newPmId = idGenerator.nextId();
           await db
               .into(db.paymentMethods)
@@ -359,8 +387,9 @@ class ImportRepository {
             entityType: 'payment_method',
             entityId: newPmId,
             opType: SyncOpType.upsert,
-            payload: {'id': newPmId, 'name': name},
+            payload: {'id': newPmId, 'name': name, 'icon_key': 'credit'},
           );
+          createdPmIdByName[name] = newPmId;
           resolvedPaymentIds[mapping.rawName] = newPmId;
           createdPaymentsCount++;
         }
@@ -384,6 +413,22 @@ class ImportRepository {
 
       var importedCount = 0;
       var skippedCount = draft.skippedParseRows;
+
+      // 先插入 `import_batches` 占位（便于云同步时外键顺序先于账单），统计完后回写准确计数
+      await db
+          .into(db.importBatches)
+          .insert(
+            ImportBatchesCompanion.insert(
+              id: batchId,
+              accountBookId: bookId,
+              source: draft.source.dbValue,
+              fileName: draft.fileName,
+              importedCount: const Value(0),
+              skippedCount: Value(skippedCount),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
 
       for (final rec in draft.records) {
         final dedupHash = rec.computeDedupHash(bookId);
@@ -428,28 +473,45 @@ class ImportRepository {
           opType: SyncOpType.upsert,
           payload: {
             'id': billId,
-            'import_batch_id': batchId,
+            'transaction_type': rec.transactionType.dbValue,
             'amount_cents': rec.amountCents,
+            'occurred_at': rec.occurredAtUtcMs,
+            'category_id': categoryId,
+            'payment_method_id': paymentMethodId,
+            'merchant': rec.merchant,
+            'remark': rec.remark,
+            'source': rec.source.dbValue,
+            'external_ref': rec.externalRef,
+            'dedup_hash': dedupHash,
+            'import_batch_id': batchId,
           },
         );
         importedCount++;
       }
 
-      // 4. 原子写入 `import_batches` 汇总记录
-      await db
-          .into(db.importBatches)
-          .insert(
-            ImportBatchesCompanion.insert(
-              id: batchId,
-              accountBookId: bookId,
-              source: draft.source.dbValue,
-              fileName: draft.fileName,
-              importedCount: Value(importedCount),
-              skippedCount: Value(skippedCount),
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
+      // 4. 更新 `import_batches` 准确计数并同步写入 `sync_outbox`
+      await (db.update(
+        db.importBatches,
+      )..where((t) => t.id.equals(batchId))).write(
+        ImportBatchesCompanion(
+          importedCount: Value(importedCount),
+          skippedCount: Value(skippedCount),
+          updatedAt: Value(now),
+        ),
+      );
+      await outboxWriter.recordIfCloud(
+        accountBookId: bookId,
+        entityType: 'import_batch',
+        entityId: batchId,
+        opType: SyncOpType.upsert,
+        payload: {
+          'id': batchId,
+          'source': draft.source.dbValue,
+          'file_name': draft.fileName,
+          'imported_count': importedCount,
+          'skipped_count': skippedCount,
+        },
+      );
 
       return ImportCommitResult(
         batchId: batchId,
@@ -478,19 +540,13 @@ class ImportRepository {
                     t.deletedAt.isNull(),
               ))
               .write(
-                BillsCompanion(
-                  deletedAt: Value(now),
-                  updatedAt: Value(now),
-                ),
+                BillsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
               );
 
       await (db.update(
         db.importBatches,
       )..where((t) => t.id.equals(batchId))).write(
-        ImportBatchesCompanion(
-          rolledBackAt: Value(now),
-          updatedAt: Value(now),
-        ),
+        ImportBatchesCompanion(rolledBackAt: Value(now), updatedAt: Value(now)),
       );
 
       await outboxWriter.recordIfCloud(
@@ -559,5 +615,12 @@ class ImportRepository {
       if (pname.length >= 2 && normalized.contains(pname)) return p;
     }
     return null;
+  }
+
+  /// 安全截断分类/支付方式名称至数据库列上限（64 字符），防止超长名称触发整批回滚。
+  static String _truncateName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.length <= 64) return trimmed;
+    return trimmed.substring(0, 64);
   }
 }

@@ -25,6 +25,7 @@ class _AccountDeletePageState extends ConsumerState<AccountDeletePage> {
   final _codeCtrl = TextEditingController();
   bool _acknowledged = false;
   bool _submitting = false;
+  bool _sendingCode = false;
   String? _errorText;
   int _cooldownSec = 0;
   Timer? _cooldownTimer;
@@ -37,9 +38,12 @@ class _AccountDeletePageState extends ConsumerState<AccountDeletePage> {
   }
 
   Future<void> _sendCode() async {
-    if (_cooldownSec > 0) return;
+    if (_cooldownSec > 0 || _sendingCode) return;
     final email = ref.read(authSessionProvider).email ?? '';
-    setState(() => _errorText = null);
+    setState(() {
+      _sendingCode = true;
+      _errorText = null;
+    });
     try {
       final code = await ref
           .read(authSessionProvider.notifier)
@@ -65,7 +69,9 @@ class _AccountDeletePageState extends ConsumerState<AccountDeletePage> {
         icon: FLucideIcons.mailCheck,
       );
     } on AuthException catch (e) {
-      setState(() => _errorText = e.message);
+      if (mounted) setState(() => _errorText = e.message);
+    } finally {
+      if (mounted) setState(() => _sendingCode = false);
     }
   }
 

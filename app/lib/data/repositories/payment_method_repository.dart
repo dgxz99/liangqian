@@ -240,16 +240,33 @@ class PaymentMethodRepository {
     );
   }
 
-  /// 批量调整支付方式排序。
+  /// 批量调整支付方式排序（云账本同步入队）。
   Future<void> reorderPaymentMethods(List<String> orderedIds) async {
+    if (orderedIds.isEmpty) return;
     final now = clock.nowUtcMs();
     await db.transaction(() async {
+      final rows = await (db.select(
+        db.paymentMethods,
+      )..where((t) => t.id.isIn(orderedIds))).get();
+      final byId = {for (final r in rows) r.id: r};
+
       for (var i = 0; i < orderedIds.length; i++) {
+        final id = orderedIds[i];
         await (db.update(
           db.paymentMethods,
-        )..where((t) => t.id.equals(orderedIds[i]))).write(
+        )..where((t) => t.id.equals(id))).write(
           PaymentMethodsCompanion(sortOrder: Value(i), updatedAt: Value(now)),
         );
+        final row = byId[id];
+        if (row != null) {
+          await outboxWriter.recordIfCloud(
+            accountBookId: row.accountBookId,
+            entityType: 'payment_method',
+            entityId: id,
+            opType: SyncOpType.upsert,
+            payload: {'id': id, 'sort_order': i},
+          );
+        }
       }
     });
   }

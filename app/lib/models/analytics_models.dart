@@ -98,11 +98,7 @@ class AnalyticsSummary {
 
 /// 本地多条件实时搜索过滤条件。
 class SearchFilter {
-  const SearchFilter({
-    this.keyword = '',
-    this.type,
-    this.paymentMethodId,
-  });
+  const SearchFilter({this.keyword = '', this.type, this.paymentMethodId});
 
   final String keyword;
 

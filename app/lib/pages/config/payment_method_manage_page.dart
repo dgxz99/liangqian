@@ -419,6 +419,7 @@ class _PaymentEditorSheetBodyState
   CategoryColorKey? _selectedColor;
   late bool _setAsDefault;
   String? _errorText;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -596,56 +597,66 @@ class _PaymentEditorSheetBodyState
           ),
           const SizedBox(height: 18),
           FButton(
-            onPress: () async {
-              final name = _nameCtrl.text.trim();
-              if (name.isEmpty) {
-                setState(() => _errorText = '请输入支付方式名称');
-                return;
-              }
-              final repo = ref.read(paymentMethodRepositoryProvider);
-              final duplicated = await repo.hasDuplicateName(
-                accountBookId: widget.bookId,
-                name: name,
-                excludeId: editing?.id,
-              );
-              if (duplicated) {
-                setState(() => _errorText = '当前账本已存在同名支付方式');
-                return;
-              }
+            onPress: _submitting
+                ? null
+                : () async {
+                    final name = _nameCtrl.text.trim();
+                    if (name.isEmpty) {
+                      setState(() => _errorText = '请输入支付方式名称');
+                      return;
+                    }
+                    setState(() => _submitting = true);
+                    try {
+                      final repo = ref.read(paymentMethodRepositoryProvider);
+                      final duplicated = await repo.hasDuplicateName(
+                        accountBookId: widget.bookId,
+                        name: name,
+                        excludeId: editing?.id,
+                      );
+                      if (!mounted) return;
+                      if (duplicated) {
+                        setState(() => _errorText = '当前账本已存在同名支付方式');
+                        return;
+                      }
 
-              String savedId;
-              if (editing == null) {
-                final created = await repo.createPaymentMethod(
-                  accountBookId: widget.bookId,
-                  name: name,
-                  iconKey: _encodedIconKey,
-                );
-                savedId = created.id;
-              } else {
-                await repo.updatePaymentMethod(
-                  paymentMethodId: editing.id,
-                  name: name,
-                  iconKey: _encodedIconKey,
-                );
-                savedId = editing.id;
-              }
+                      String savedId;
+                      if (editing == null) {
+                        final created = await repo.createPaymentMethod(
+                          accountBookId: widget.bookId,
+                          name: name,
+                          iconKey: _encodedIconKey,
+                        );
+                        savedId = created.id;
+                      } else {
+                        await repo.updatePaymentMethod(
+                          paymentMethodId: editing.id,
+                          name: name,
+                          iconKey: _encodedIconKey,
+                        );
+                        savedId = editing.id;
+                      }
 
-              if (_setAsDefault) {
-                await ref
-                    .read(
-                      defaultPaymentMethodIdProvider(widget.bookId).notifier,
-                    )
-                    .setDefault(savedId);
-              } else if (widget.initialIsDefault) {
-                await ref
-                    .read(
-                      defaultPaymentMethodIdProvider(widget.bookId).notifier,
-                    )
-                    .setDefault(null);
-              }
+                      if (_setAsDefault) {
+                        await ref
+                            .read(
+                              defaultPaymentMethodIdProvider(widget.bookId)
+                                  .notifier,
+                            )
+                            .setDefault(savedId);
+                      } else if (widget.initialIsDefault) {
+                        await ref
+                            .read(
+                              defaultPaymentMethodIdProvider(widget.bookId)
+                                  .notifier,
+                            )
+                            .setDefault(null);
+                      }
 
-              if (context.mounted) Navigator.of(context).pop();
-            },
+                      if (context.mounted) Navigator.of(context).pop();
+                    } finally {
+                      if (mounted) setState(() => _submitting = false);
+                    }
+                  },
             child: Text(editing == null ? '添加' : '保存'),
           ),
         ],

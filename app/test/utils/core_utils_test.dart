@@ -36,9 +36,11 @@ void main() {
         '+¥32.50',
       );
       expect(MoneyFormatter.formatCents(-12500, withSymbol: true), '-¥125.00');
+      expect(MoneyFormatter.formatCents(0, signedExpense: true), '0.00');
+      expect(MoneyFormatter.formatCents(100, signedExpense: true), '-1.00');
     });
 
-    test('元字符串解析为整数分无浮点误差', () {
+    test('元字符串解析为整数分无浮点误差且安全拦截异常输入与大数溢出', () {
       expect(MoneyFormatter.parseYuanToCents('32.50'), 3250);
       expect(MoneyFormatter.parseYuanToCents('32.5'), 3250);
       expect(MoneyFormatter.parseYuanToCents('¥1,200.05'), 120005);
@@ -48,6 +50,13 @@ void main() {
       expect(MoneyFormatter.parseYuanToCents('10.005'), 1001);
       expect(MoneyFormatter.parseYuanToCents('abc'), isNull);
       expect(MoneyFormatter.parseYuanToCents(''), isNull);
+      expect(MoneyFormatter.parseYuanToCents('.'), isNull);
+      expect(MoneyFormatter.parseYuanToCents('-.'), isNull);
+      expect(
+        MoneyFormatter.parseYuanToCents('99999999999999999999.999'),
+        isNull,
+      );
+      expect(MoneyFormatter.parseYuanToCents('99999999999999999'), isNull);
     });
   });
 

@@ -126,10 +126,9 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
               context: context,
               initialMonthKey: monthKey,
             );
-            if (picked != null) {
-              setState(() => _selectedBucketIndex = null);
-              ref.read(selectedMonthProvider.notifier).setMonth(picked);
-            }
+            if (!mounted || picked == null) return;
+            setState(() => _selectedBucketIndex = null);
+            ref.read(selectedMonthProvider.notifier).setMonth(picked);
           },
         ),
         const SizedBox(height: 14),

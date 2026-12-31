@@ -210,4 +210,69 @@ void main() {
     // 键盘日期键不再是「今天」，而是简短月日
     expect(find.text('今天'), findsNothing);
   });
+
+  testWidgets('编辑关联已归档分类与支付方式的历史账单时，保留原分类与原支付方式不静默篡改', (tester) async {
+    final container = await _createTestContainer();
+    addTearDown(container.dispose);
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bookId = container.read(activeBookIdProvider)!;
+    final cats = await container
+        .read(categoryRepositoryProvider)
+        .getCategories(accountBookId: bookId, type: TransactionType.expense);
+    final pms = await container
+        .read(paymentMethodRepositoryProvider)
+        .getPaymentMethods(accountBookId: bookId);
+    final targetCat = cats[1]; // 饮品
+    final targetPm = pms.last; // 现金
+
+    final created = await container
+        .read(billRepositoryProvider)
+        .createBill(
+          accountBookId: bookId,
+          transactionType: TransactionType.expense,
+          amountCents: 3500,
+          occurredAtUtcMs: container.read(clockProvider).nowUtcMs(),
+          categoryId: targetCat.id,
+          paymentMethodId: targetPm.id,
+          remark: '历史旧账单',
+        );
+
+    // 模拟用户在前台删除该分类与支付方式（因有关联账单，后台走归档保护）
+    await container
+        .read(categoryRepositoryProvider)
+        .deleteOrArchiveCategory(targetCat.id);
+    await container
+        .read(paymentMethodRepositoryProvider)
+        .deleteOrArchivePaymentMethod(targetPm.id);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const LiangqianApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 点开历史账单详情 -> 进入编辑 -> 直接点击「完成」保存
+    await tester.tap(find.text(targetCat.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+
+    final after = await container
+        .read(billRepositoryProvider)
+        .getBillDetail(created.id);
+    expect(after?.item.bill.categoryId, targetCat.id);
+    expect(after?.item.bill.paymentMethodId, targetPm.id);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 }

@@ -11,6 +11,18 @@ import 'package:xml/xml.dart';
 /// - 完整支持共享字符串（`sharedStrings.xml`）、内联字符串（`inlineStr`）、数值与 Excel 日期序列号转换；
 /// - 容错处理缺失 `styles.xml` / `sharedStrings.xml` 或非标准命名空间等常见导出差异。
 abstract final class XlsxTableReader {
+  /// 单文件压缩体积上限（30 MB），防止超大恶意包阻塞内存。
+  static const int maxCompressedBytes = 30 * 1024 * 1024;
+
+  /// 单 XML 条目解压后体积上限（50 MB），防 ZIP 炸弹。
+  static const int maxUncompressedEntryBytes = 50 * 1024 * 1024;
+
+  /// 单行最大列索引上限（256 列），防止 `ZZZZ1` 等异常列引用触发 OOM。
+  static const int maxColumnsPerRow = 256;
+
+  /// 单表最大读取行数上限（100,000 行）。
+  static const int maxRowsPerSheet = 100000;
+
   /// 判断字节流是否为 `.xlsx`（ZIP 魔数 `PK\x03\x04`）。
   static bool isXlsxBytes(Uint8List bytes) {
     return bytes.length >= 4 &&
@@ -22,6 +34,9 @@ abstract final class XlsxTableReader {
 
   /// 读取工作簿首个工作表的全部行列，返回二维字符串矩阵。
   static List<List<String>> readFirstSheetRows(Uint8List bytes) {
+    if (bytes.length > maxCompressedBytes) {
+      throw const FormatException('Excel 文件体积过大，超过 30MB 限制');
+    }
     final archive = ZipDecoder().decodeBytes(bytes);
     final filesByPath = <String, ArchiveFile>{
       for (final f in archive.files)
@@ -43,13 +58,14 @@ abstract final class XlsxTableReader {
     if (sheetFile == null) return const [];
 
     final sheetXml = utf8.decode(
-      _fileBytes(sheetFile),
+      _safeFileBytes(sheetFile),
       allowMalformed: true,
     );
     final doc = XmlDocument.parse(sheetXml);
 
     final rows = <List<String>>[];
     for (final rowEl in doc.findAllElements('row')) {
+      if (rows.length >= maxRowsPerSheet) break;
       final cellsByCol = <int, String>{};
       var maxCol = -1;
       var sequentialCol = 0;
@@ -60,6 +76,9 @@ abstract final class XlsxTableReader {
             ? (_parseColumnIndex(refAttr) ?? sequentialCol)
             : sequentialCol;
         sequentialCol = colIndex + 1;
+        if (colIndex < 0 || colIndex >= maxColumnsPerRow) {
+          continue;
+        }
 
         final value = _extractCellValue(
           cellEl: cellEl,
@@ -75,9 +94,7 @@ abstract final class XlsxTableReader {
       if (maxCol < 0) {
         rows.add(const []);
       } else {
-        rows.add([
-          for (var c = 0; c <= maxCol; c++) cellsByCol[c] ?? '',
-        ]);
+        rows.add([for (var c = 0; c <= maxCol; c++) cellsByCol[c] ?? '']);
       }
     }
     return rows;
@@ -91,7 +108,18 @@ abstract final class XlsxTableReader {
     return p;
   }
 
-  static Uint8List _fileBytes(ArchiveFile file) => file.content;
+  static Uint8List _safeFileBytes(ArchiveFile file) {
+    if (file.size > maxUncompressedEntryBytes) {
+      throw const FormatException('Excel 内容解压体积超过安全上限');
+    }
+    final data = file.content;
+    if (data.length > maxUncompressedEntryBytes) {
+      throw const FormatException('Excel 内容解压体积超过安全上限');
+    }
+    return data;
+  }
+
+  static Uint8List _fileBytes(ArchiveFile file) => _safeFileBytes(file);
 
   static List<String> _readSharedStrings(ArchiveFile? file) {
     if (file == null) return const [];
@@ -207,10 +235,13 @@ abstract final class XlsxTableReader {
     if (filesByPath.containsKey('xl/worksheets/sheet1.xml')) {
       return filesByPath['xl/worksheets/sheet1.xml'];
     }
-    final fallbackKey = filesByPath.keys
-        .where((k) => k.startsWith('xl/worksheets/sheet') && k.endsWith('.xml'))
-        .toList()
-      ..sort();
+    final fallbackKey =
+        filesByPath.keys
+            .where(
+              (k) => k.startsWith('xl/worksheets/sheet') && k.endsWith('.xml'),
+            )
+            .toList()
+          ..sort();
     return fallbackKey.isEmpty ? null : filesByPath[fallbackKey.first];
   }
 
@@ -274,13 +305,15 @@ abstract final class XlsxTableReader {
     return raw;
   }
 
-  /// 将 Excel 1900 纪元日期序列号转换为本地时钟格式字符串 `YYYY-MM-DD HH:mm:ss`。
+  /// 将 Excel 1900 纪元日期序列号转换为时钟格式字符串 `YYYY-MM-DD HH:mm:ss`（UTC 基准，规避 DST 偏移）。
   static String _excelSerialToDateTimeString(double serial) {
     final days = serial.floor();
     final fractionSeconds = ((serial - days) * 86400).round();
-    final base = DateTime(1899, 12, 30).add(
-      Duration(days: days, seconds: fractionSeconds),
-    );
+    final base = DateTime.utc(
+      1899,
+      12,
+      30,
+    ).add(Duration(days: days, seconds: fractionSeconds));
     final y = base.year.toString().padLeft(4, '0');
     final m = base.month.toString().padLeft(2, '0');
     final d = base.day.toString().padLeft(2, '0');

@@ -56,10 +56,10 @@ void main() {
         brightness: Brightness.light,
         accentKey: AccentThemeKey.amber,
       );
-      expect(
-        tealLight.budgetOverrunGradientColors,
-        const [Color(0xFFFB7185), Color(0xFFE11D48)],
-      );
+      expect(tealLight.budgetOverrunGradientColors, const [
+        Color(0xFFFB7185),
+        Color(0xFFE11D48),
+      ]);
       expect(tealLight.budgetOverrunText, const Color(0xFFBE123C));
       expect(tealDark.budgetOverrunText, const Color(0xFFFDA4AF));
       expect(

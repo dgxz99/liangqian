@@ -171,7 +171,11 @@ class ImportHistoryPage extends ConsumerWidget {
                               borderRadius: 20,
                               child: Column(
                                 children: [
-                                  for (var i = 0; i < monthItems.length; i++) ...[
+                                  for (
+                                    var i = 0;
+                                    i < monthItems.length;
+                                    i++
+                                  ) ...[
                                     _ImportHistoryTile(
                                       batch: monthItems[i].batch,
                                       bookName: monthItems[i].bookName,
@@ -258,7 +262,9 @@ class _ImportHistoryTile extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: tint.withValues(alpha: tokens.isDark ? 0.22 : 0.14),
+                      color: tint.withValues(
+                        alpha: tokens.isDark ? 0.22 : 0.14,
+                      ),
                       borderRadius: BorderRadius.circular(11),
                       border: Border.all(
                         color: tokens.isDark
@@ -374,9 +380,7 @@ class _HeaderCircleButton extends StatelessWidget {
         child: SizedBox(
           width: 36,
           height: 36,
-          child: Center(
-            child: Icon(icon, size: 18, color: tokens.textPrimary),
-          ),
+          child: Center(child: Icon(icon, size: 18, color: tokens.textPrimary)),
         ),
       ),
     );

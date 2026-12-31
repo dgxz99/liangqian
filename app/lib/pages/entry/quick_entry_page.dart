@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -105,9 +103,8 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
         _occurredLocal.day == now.day;
   }
 
-  String get _dateKeyLabel => _isToday
-      ? '今天'
-      : '${_occurredLocal.month}/${_occurredLocal.day}';
+  String get _dateKeyLabel =>
+      _isToday ? '今天' : '${_occurredLocal.month}/${_occurredLocal.day}';
 
   /// 展开系统输入法进入备注 + 选填商户编辑态。
   void _openNoteEditor() {
@@ -432,16 +429,17 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
   ) async {
     // 若当前算式含未求值的 `+` / `-`，先原地求值展示最终金额
     if (_calc.hasPendingOperator) {
+      late final bool ok;
       setState(() {
-        final ok = _calc.evaluateInPlace();
-        if (!ok) {
-          showGlassToast(
-            context,
-            message: '金额需大于 0',
-            icon: FLucideIcons.alertCircle,
-          );
-        }
+        ok = _calc.evaluateInPlace();
       });
+      if (!ok) {
+        showGlassToast(
+          context,
+          message: '金额需大于 0',
+          icon: FLucideIcons.alertCircle,
+        );
+      }
       return;
     }
 
@@ -476,8 +474,7 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
         (_selectedPaymentMethodId != null &&
             paymentMethods.any((p) => p.id == _selectedPaymentMethodId))
         ? _selectedPaymentMethodId
-        : (defaultPmId != null &&
-                  paymentMethods.any((p) => p.id == defaultPmId)
+        : (defaultPmId != null && paymentMethods.any((p) => p.id == defaultPmId)
               ? defaultPmId
               : paymentMethods.firstOrNull?.id);
 
@@ -549,7 +546,7 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
       _bookId = currentBook.id;
     }
 
-    final categories = _bookId.isEmpty
+    final rawCategories = _bookId.isEmpty
         ? const <CategoryRow>[]
         : (ref
                   .watch(
@@ -562,7 +559,18 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
                   .valueOrNull ??
               const <CategoryRow>[]);
 
-    final paymentMethods = _bookId.isEmpty
+    // 编辑历史账单时保留其关联的已归档分类，避免保存时静默篡改原分类
+    final editingCategory = widget.editingBill?.item.category;
+    final categories =
+        (_isEditMode &&
+            editingCategory != null &&
+            editingCategory.accountBookId == _bookId &&
+            editingCategory.transactionType == _type.dbValue &&
+            !rawCategories.any((c) => c.id == editingCategory.id))
+        ? [editingCategory, ...rawCategories]
+        : rawCategories;
+
+    final rawPaymentMethods = _bookId.isEmpty
         ? const <PaymentMethodRow>[]
         : (ref
                   .watch(
@@ -573,6 +581,16 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
                   )
                   .valueOrNull ??
               const <PaymentMethodRow>[]);
+
+    // 编辑历史账单时保留其关联的已归档支付方式，避免静默覆盖为默认渠道
+    final editingPayment = widget.editingBill?.item.paymentMethod;
+    final paymentMethods =
+        (_isEditMode &&
+            editingPayment != null &&
+            editingPayment.accountBookId == _bookId &&
+            !rawPaymentMethods.any((p) => p.id == editingPayment.id))
+        ? [editingPayment, ...rawPaymentMethods]
+        : rawPaymentMethods;
 
     final defaultPmId = _bookId.isEmpty
         ? null
@@ -945,9 +963,7 @@ class _KeypadTray extends StatelessWidget {
           colors: tokens.chromeGradientColors,
         ),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border(
-          top: BorderSide(color: tokens.chromeBorder, width: 1),
-        ),
+        border: Border(top: BorderSide(color: tokens.chromeBorder, width: 1)),
         boxShadow: [
           BoxShadow(
             color: tokens.isDark
@@ -1108,11 +1124,7 @@ class _KeypadTray extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      FLucideIcons.calendar,
-                      size: 15,
-                      color: tokens.accent,
-                    ),
+                    Icon(FLucideIcons.calendar, size: 15, color: tokens.accent),
                     const SizedBox(width: 4),
                     Flexible(
                       child: TabularText(
@@ -1244,11 +1256,7 @@ class _NumKey extends StatelessWidget {
 }
 
 class _OpKey extends StatelessWidget {
-  const _OpKey({
-    required this.child,
-    required this.onTap,
-    this.semanticsLabel,
-  });
+  const _OpKey({required this.child, required this.onTap, this.semanticsLabel});
 
   final Widget child;
   final VoidCallback onTap;
@@ -1453,11 +1461,7 @@ class _ExpandedNoteMerchantTray extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  FLucideIcons.store,
-                  size: 15,
-                  color: tokens.textTertiary,
-                ),
+                Icon(FLucideIcons.store, size: 15, color: tokens.textTertiary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
@@ -1544,7 +1548,6 @@ class _EntryAttachmentStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mediaService = ref.watch(localMediaServiceProvider);
     final tokens = context.lqTokens;
     const size = 56.0;
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -1554,7 +1557,8 @@ class _EntryAttachmentStrip extends ConsumerWidget {
       height: size,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: attachments.length +
+        itemCount:
+            attachments.length +
             (attachments.length < LocalMediaService.maxAttachmentsPerBill
                 ? 1
                 : 0),
@@ -1584,58 +1588,51 @@ class _EntryAttachmentStrip extends ConsumerWidget {
           }
 
           final asset = attachments[index];
-          return FutureBuilder<File?>(
-            future: mediaService.resolveLocalFile(asset.localPath),
-            builder: (_, snap) {
-              final file = snap.data;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: size,
-                    height: size,
+          final file = asset.localPath == null
+              ? null
+              : ref.watch(localMediaFileProvider(asset.localPath!)).valueOrNull;
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: tokens.divider,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: tokens.cardBorder, width: 0.9),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: file == null
+                    ? Icon(
+                        FLucideIcons.image,
+                        size: 20,
+                        color: tokens.textTertiary,
+                      )
+                    : Image.file(file, fit: BoxFit.cover, cacheWidth: cachePx),
+              ),
+              Positioned(
+                top: -4,
+                right: -4,
+                child: GestureDetector(
+                  onTap: () => onRemoveAt(index),
+                  child: Container(
+                    width: 18,
+                    height: 18,
                     decoration: BoxDecoration(
-                      color: tokens.divider,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: tokens.cardBorder, width: 0.9),
+                      color: Colors.black.withValues(alpha: 0.65),
+                      shape: BoxShape.circle,
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: file == null
-                        ? Icon(
-                            FLucideIcons.image,
-                            size: 20,
-                            color: tokens.textTertiary,
-                          )
-                        : Image.file(
-                            file,
-                            fit: BoxFit.cover,
-                            cacheWidth: cachePx,
-                          ),
-                  ),
-                  Positioned(
-                    top: -4,
-                    right: -4,
-                    child: GestureDetector(
-                      onTap: () => onRemoveAt(index),
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          FLucideIcons.x,
-                          size: 11,
-                          color: Colors.white,
-                        ),
-                      ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      FLucideIcons.x,
+                      size: 11,
+                      color: Colors.white,
                     ),
                   ),
-                ],
-              );
-            },
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -1670,7 +1667,9 @@ class _SheetSourceButton extends StatelessWidget {
                 : const Color(0xECF8FCFB),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: tokens.accent.withValues(alpha: tokens.isDark ? 0.34 : 0.24),
+              color: tokens.accent.withValues(
+                alpha: tokens.isDark ? 0.34 : 0.24,
+              ),
               width: 1.0,
             ),
           ),

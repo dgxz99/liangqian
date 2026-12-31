@@ -119,9 +119,10 @@ void main() {
       );
       expect(copiedCats.length, dailyCats.length - 1);
       expect(
-        copiedCats.map((c) => c.id).toSet().intersection(
-          dailyCats.map((c) => c.id).toSet(),
-        ),
+        copiedCats
+            .map((c) => c.id)
+            .toSet()
+            .intersection(dailyCats.map((c) => c.id).toSet()),
         isEmpty,
       );
 

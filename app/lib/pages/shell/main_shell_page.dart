@@ -55,9 +55,8 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
       widget.onOpenSearch!();
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SearchPage()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SearchPage()));
   }
 
   @override

@@ -186,14 +186,7 @@ class GenericCsvAdapter implements BillImportAdapter {
         'type',
         'direction',
       ],
-      categoryHeaders: const [
-        '记账分类',
-        '分类',
-        '类别',
-        '交易分类',
-        '消费分类',
-        'category',
-      ],
+      categoryHeaders: const ['记账分类', '分类', '类别', '交易分类', '消费分类', 'category'],
       subCategoryHeaders: const ['分类子类', '子分类', '二级分类', 'subcategory'],
       paymentHeaders: const [
         '支付方式',
@@ -204,14 +197,7 @@ class GenericCsvAdapter implements BillImportAdapter {
         'account',
         'payment_method',
       ],
-      merchantHeaders: const [
-        '商户',
-        '交易对方',
-        '商家',
-        '对方',
-        'merchant',
-        'payee',
-      ],
+      merchantHeaders: const ['商户', '交易对方', '商家', '对方', 'merchant', 'payee'],
       remarkHeaders: const [
         '备注',
         '说明',
@@ -252,8 +238,8 @@ abstract final class _TableExtractor {
     }
 
     final lowerName = (fileName ?? '').toLowerCase();
-    final isXlsx = XlsxTableReader.isXlsxBytes(bytes) ||
-        lowerName.endsWith('.xlsx');
+    final isXlsx =
+        XlsxTableReader.isXlsxBytes(bytes) || lowerName.endsWith('.xlsx');
     if (isXlsx) {
       try {
         final rows = XlsxTableReader.readFirstSheetRows(bytes);
@@ -283,10 +269,7 @@ abstract final class _TableExtractor {
         .replaceAll('\r', '\n')
         .trim();
     if (cleaned.isEmpty) {
-      return const _ExtractedTable(
-        rows: [],
-        errorMessage: '文件内容为空，请选择有效的账单文件',
-      );
+      return const _ExtractedTable(rows: [], errorMessage: '文件内容为空，请选择有效的账单文件');
     }
     try {
       final rows = const CsvToListConverter(
@@ -490,33 +473,69 @@ abstract final class _SharedTableParser {
         return TransactionType.expense;
       }
     }
-    return signedCents < 0 ? TransactionType.expense : TransactionType.expense;
+    return signedCents < 0 ? TransactionType.expense : TransactionType.income;
   }
 
   /// 解析常见中文/ISO 日期时间格式（按设备本地时区构建 [DateTime]）。
+  ///
+  /// 严格校验月/日/时/分/秒及真实日历存在性（例如拒绝 `2026-02-31` 静默滚动到 `2026-03-03`）。
   static DateTime? _parseDateTime(String raw) {
     final text = raw.trim();
     if (text.isEmpty) return null;
+
+    final match = RegExp(
+      r'^(\d{4})[-/年.](\d{1,2})[-/月.](\d{1,2})日?(?:[ T]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$',
+    ).firstMatch(text);
+    if (match != null) {
+      final year = int.tryParse(match.group(1)!);
+      final month = int.tryParse(match.group(2)!);
+      final day = int.tryParse(match.group(3)!);
+      final hour = int.tryParse(match.group(4) ?? '0');
+      final minute = int.tryParse(match.group(5) ?? '0');
+      final second = int.tryParse(match.group(6) ?? '0');
+      final tz = match.group(7);
+      if (year == null ||
+          month == null ||
+          day == null ||
+          hour == null ||
+          minute == null ||
+          second == null) {
+        return null;
+      }
+      if (month < 1 ||
+          month > 12 ||
+          day < 1 ||
+          day > 31 ||
+          hour < 0 ||
+          hour > 23 ||
+          minute < 0 ||
+          minute > 59 ||
+          second < 0 ||
+          second > 59) {
+        return null;
+      }
+
+      // 校验日历合法性（拒绝 2 月 30/31、4 月 31 等溢出日期）
+      final calendarCheck = DateTime.utc(year, month, day);
+      if (calendarCheck.year != year ||
+          calendarCheck.month != month ||
+          calendarCheck.day != day) {
+        return null;
+      }
+
+      if (tz != null && tz.isNotEmpty) {
+        final parsed = DateTime.tryParse(text);
+        if (parsed != null) {
+          return parsed.isUtc ? parsed.toLocal() : parsed;
+        }
+      }
+      return DateTime(year, month, day, hour, minute, second);
+    }
 
     final direct = DateTime.tryParse(text);
     if (direct != null) {
       return direct.isUtc ? direct.toLocal() : direct;
     }
-
-    final match = RegExp(
-      r'^(\d{4})[-/年.](\d{1,2})[-/月.](\d{1,2})日?(?:[ T]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
-    ).firstMatch(text);
-    if (match == null) return null;
-
-    final year = int.tryParse(match.group(1)!);
-    final month = int.tryParse(match.group(2)!);
-    final day = int.tryParse(match.group(3)!);
-    final hour = int.tryParse(match.group(4) ?? '0') ?? 0;
-    final minute = int.tryParse(match.group(5) ?? '0') ?? 0;
-    final second = int.tryParse(match.group(6) ?? '0') ?? 0;
-    if (year == null || month == null || day == null) return null;
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-
-    return DateTime(year, month, day, hour, minute, second);
+    return null;
   }
 }

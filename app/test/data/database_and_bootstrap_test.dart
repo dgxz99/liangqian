@@ -74,62 +74,72 @@ void main() {
     final bookB = idGen.nextId();
 
     // 数据库层不设名称硬唯一约束，允许离线创建同名账本
-    await db.into(db.accountBooks).insert(
-      AccountBooksCompanion.insert(
-        id: bookA,
-        name: '日常账本',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
-    await db.into(db.accountBooks).insert(
-      AccountBooksCompanion.insert(
-        id: bookB,
-        name: '日常账本',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    await db
+        .into(db.accountBooks)
+        .insert(
+          AccountBooksCompanion.insert(
+            id: bookA,
+            name: '日常账本',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.accountBooks)
+        .insert(
+          AccountBooksCompanion.insert(
+            id: bookB,
+            name: '日常账本',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
     expect((await db.select(db.accountBooks).get()).length, 2);
 
     // 金额为 0 或负数时必须被 CHECK 约束拒绝
     await expectLater(
-      db.into(db.bills).insert(
-        BillsCompanion.insert(
-          id: idGen.nextId(),
-          accountBookId: bookA,
-          transactionType: TransactionType.expense.dbValue,
-          amountCents: 0,
-          occurredAt: now,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ),
+      db
+          .into(db.bills)
+          .insert(
+            BillsCompanion.insert(
+              id: idGen.nextId(),
+              accountBookId: bookA,
+              transactionType: TransactionType.expense.dbValue,
+              amountCents: 0,
+              occurredAt: now,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          ),
       throwsA(anything),
     );
 
     // 预算表强制按 (account_book_id, budget_scope_key) 唯一
-    await db.into(db.budgets).insert(
-      BudgetsCompanion.insert(
-        id: idGen.nextId(),
-        accountBookId: bookA,
-        budgetScopeKey: 'DEFAULT',
-        amountCents: 400000,
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    await db
+        .into(db.budgets)
+        .insert(
+          BudgetsCompanion.insert(
+            id: idGen.nextId(),
+            accountBookId: bookA,
+            budgetScopeKey: 'DEFAULT',
+            amountCents: 400000,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
     await expectLater(
-      db.into(db.budgets).insert(
-        BudgetsCompanion.insert(
-          id: idGen.nextId(),
-          accountBookId: bookA,
-          budgetScopeKey: 'DEFAULT',
-          amountCents: 500000,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ),
+      db
+          .into(db.budgets)
+          .insert(
+            BudgetsCompanion.insert(
+              id: idGen.nextId(),
+              accountBookId: bookA,
+              budgetScopeKey: 'DEFAULT',
+              amountCents: 500000,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          ),
       throwsA(anything),
     );
   });
@@ -172,24 +182,28 @@ void main() {
     final localBookId = idGen.nextId();
     final cloudBookId = idGen.nextId();
 
-    await db.into(db.accountBooks).insert(
-      AccountBooksCompanion.insert(
-        id: localBookId,
-        name: '本地账本',
-        syncScope: Value(SyncScope.localOnly.dbValue),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
-    await db.into(db.accountBooks).insert(
-      AccountBooksCompanion.insert(
-        id: cloudBookId,
-        name: '云账本',
-        syncScope: Value(SyncScope.cloud.dbValue),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    await db
+        .into(db.accountBooks)
+        .insert(
+          AccountBooksCompanion.insert(
+            id: localBookId,
+            name: '本地账本',
+            syncScope: Value(SyncScope.localOnly.dbValue),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.accountBooks)
+        .insert(
+          AccountBooksCompanion.insert(
+            id: cloudBookId,
+            name: '云账本',
+            syncScope: Value(SyncScope.cloud.dbValue),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
 
     final wroteLocal = await writer.recordIfCloud(
       accountBookId: localBookId,

@@ -263,16 +263,31 @@ class CategoryRepository {
     );
   }
 
-  /// 按新的 ID 顺序批量更新分类 `sort_order`。
+  /// 按新的 ID 顺序批量更新分类 `sort_order`（云账本同步入队）。
   Future<void> reorderCategories(List<String> orderedIds) async {
+    if (orderedIds.isEmpty) return;
     final now = clock.nowUtcMs();
     await db.transaction(() async {
+      final rows = await (db.select(
+        db.categories,
+      )..where((t) => t.id.isIn(orderedIds))).get();
+      final byId = {for (final r in rows) r.id: r};
+
       for (var i = 0; i < orderedIds.length; i++) {
-        await (db.update(
-          db.categories,
-        )..where((t) => t.id.equals(orderedIds[i]))).write(
+        final id = orderedIds[i];
+        await (db.update(db.categories)..where((t) => t.id.equals(id))).write(
           CategoriesCompanion(sortOrder: Value(i), updatedAt: Value(now)),
         );
+        final row = byId[id];
+        if (row != null) {
+          await outboxWriter.recordIfCloud(
+            accountBookId: row.accountBookId,
+            entityType: 'category',
+            entityId: id,
+            opType: SyncOpType.upsert,
+            payload: {'id': id, 'sort_order': i},
+          );
+        }
       }
     });
   }

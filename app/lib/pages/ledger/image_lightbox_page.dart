@@ -45,6 +45,12 @@ class _ImageLightboxPageState extends State<ImageLightboxPage> {
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
+    final screenPxWidth =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context) *
+                1.5)
+            .round()
+            .clamp(1080, 2048);
 
     return Scaffold(
       backgroundColor: const Color(0xFF06080D),
@@ -63,6 +69,7 @@ class _ImageLightboxPageState extends State<ImageLightboxPage> {
                   child: Image.file(
                     widget.files[index],
                     fit: BoxFit.contain,
+                    cacheWidth: screenPxWidth,
                     errorBuilder: (_, _, _) => const Icon(
                       FLucideIcons.imageOff,
                       size: 48,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,11 +29,27 @@ class SearchPage extends ConsumerStatefulWidget {
 class _SearchPageState extends ConsumerState<SearchPage> {
   final _keywordCtrl = TextEditingController();
   SearchFilter _filter = const SearchFilter();
+  Timer? _debounceTimer;
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _keywordCtrl.dispose();
     super.dispose();
+  }
+
+  void _onKeywordChanged(String val) {
+    _debounceTimer?.cancel();
+    // 清空关键词立即生效；输入时 220ms 防抖避免每个按键频繁重建查询流
+    if (val.isEmpty) {
+      setState(() => _filter = _filter.copyWith(keyword: ''));
+      return;
+    }
+    setState(() {});
+    _debounceTimer = Timer(const Duration(milliseconds: 220), () {
+      if (!mounted) return;
+      setState(() => _filter = _filter.copyWith(keyword: val));
+    });
   }
 
   void _openEdit(BillDetailData detail) {
@@ -114,10 +132,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                             Expanded(
                               child: TextField(
                                 controller: _keywordCtrl,
-                                onChanged: (val) => setState(
-                                  () =>
-                                      _filter = _filter.copyWith(keyword: val),
-                                ),
+                                onChanged: _onKeywordChanged,
                                 style: TextStyle(
                                   fontSize: 14.5,
                                   color: tokens.textPrimary,
@@ -139,6 +154,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                             if (_keywordCtrl.text.isNotEmpty)
                               GestureDetector(
                                 onTap: () {
+                                  _debounceTimer?.cancel();
                                   _keywordCtrl.clear();
                                   setState(
                                     () =>

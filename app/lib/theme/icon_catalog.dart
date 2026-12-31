@@ -50,19 +50,14 @@ class ParsedPaymentIconKey {
 
 /// 解析后的账本封面配置（支持 `icon:<iconKey>|<colorKey>` 预设或 `media_assets.id` 上传图片）。
 class ParsedBookCover {
-  const ParsedBookCover({
-    this.iconKey,
-    this.colorKey,
-    this.mediaAssetId,
-  });
+  const ParsedBookCover({this.iconKey, this.colorKey, this.mediaAssetId});
 
   final String? iconKey;
   final CategoryColorKey? colorKey;
   final String? mediaAssetId;
 
   /// 是否为自定义上传封面图（对应 `media_assets.id`）。
-  bool get isUploadedImage =>
-      mediaAssetId != null && mediaAssetId!.isNotEmpty;
+  bool get isUploadedImage => mediaAssetId != null && mediaAssetId!.isNotEmpty;
 
   /// 编码为 `account_books.cover_asset_id` 持久化字符串。
   String? encode() {
@@ -127,11 +122,7 @@ abstract final class IconCatalog {
       icon: FLucideIcons.briefcaseMedical,
       label: '医疗',
     ),
-    CategoryIconMeta(
-      key: 'phone',
-      icon: FLucideIcons.smartphone,
-      label: '通讯',
-    ),
+    CategoryIconMeta(key: 'phone', icon: FLucideIcons.smartphone, label: '通讯'),
     CategoryIconMeta(
       key: 'digital',
       icon: FLucideIcons.headphones,
@@ -146,23 +137,11 @@ abstract final class IconCatalog {
     ),
     CategoryIconMeta(key: 'fashion', icon: FLucideIcons.shirt, label: '服饰'),
     CategoryIconMeta(key: 'travel', icon: FLucideIcons.plane, label: '旅行'),
-    CategoryIconMeta(
-      key: 'fitness',
-      icon: FLucideIcons.dumbbell,
-      label: '运动',
-    ),
-    CategoryIconMeta(
-      key: 'salary',
-      icon: FLucideIcons.briefcase,
-      label: '工资',
-    ),
+    CategoryIconMeta(key: 'fitness', icon: FLucideIcons.dumbbell, label: '运动'),
+    CategoryIconMeta(key: 'salary', icon: FLucideIcons.briefcase, label: '工资'),
     CategoryIconMeta(key: 'bonus', icon: FLucideIcons.award, label: '奖金'),
     CategoryIconMeta(key: 'side_income', icon: FLucideIcons.zap, label: '副业'),
-    CategoryIconMeta(
-      key: 'invest',
-      icon: FLucideIcons.trendingUp,
-      label: '理财',
-    ),
+    CategoryIconMeta(key: 'invest', icon: FLucideIcons.trendingUp, label: '理财'),
     CategoryIconMeta(
       key: 'refund',
       icon: FLucideIcons.receiptText,
@@ -173,16 +152,8 @@ abstract final class IconCatalog {
       icon: FLucideIcons.piggyBank,
       label: '储蓄',
     ),
-    CategoryIconMeta(
-      key: 'other',
-      icon: FLucideIcons.layoutGrid,
-      label: '其他',
-    ),
-    CategoryIconMeta(
-      key: 'sparkle',
-      icon: FLucideIcons.sparkles,
-      label: '灵感',
-    ),
+    CategoryIconMeta(key: 'other', icon: FLucideIcons.layoutGrid, label: '其他'),
+    CategoryIconMeta(key: 'sparkle', icon: FLucideIcons.sparkles, label: '灵感'),
   ];
 
   /// 支付方式 5×3 纯细线图标网格集合（15 项，对齐 `docs/DESIGN.md` 第 14 屏）。

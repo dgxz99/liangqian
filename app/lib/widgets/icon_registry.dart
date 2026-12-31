@@ -265,11 +265,7 @@ class BookCoverWidget extends ConsumerWidget {
         borderRadius: radius,
       ),
       alignment: Alignment.center,
-      child: Icon(
-        FLucideIcons.book,
-        size: size * 0.52,
-        color: Colors.white,
-      ),
+      child: Icon(FLucideIcons.book, size: size * 0.52, color: Colors.white),
     );
   }
 }

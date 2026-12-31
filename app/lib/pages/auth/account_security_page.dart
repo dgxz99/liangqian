@@ -43,7 +43,7 @@ class AccountSecurityPage extends ConsumerWidget {
   Future<void> _openChangePasswordSheet(BuildContext context) {
     return showFrostedBottomSheet<void>(
       context: context,
-      builder: (_) => const _ChangePasswordSheetBody(),
+      builder: (_) => _ChangePasswordSheetBody(hostContext: context),
     );
   }
 
@@ -165,7 +165,9 @@ class AccountSecurityPage extends ConsumerWidget {
 
 /// 单层真毛玻璃「修改密码」底部抽屉（内置 `原密码验证 | 邮箱验证码` 原地切换，遵守 Anti-Stacking 规范）。
 class _ChangePasswordSheetBody extends ConsumerStatefulWidget {
-  const _ChangePasswordSheetBody();
+  const _ChangePasswordSheetBody({required this.hostContext});
+
+  final BuildContext hostContext;
 
   @override
   ConsumerState<_ChangePasswordSheetBody> createState() =>
@@ -185,6 +187,7 @@ class _ChangePasswordSheetBodyState
   bool _obscureConfirm = true;
   bool _submitting = false;
   String? _errorText;
+  bool _sendingCode = false;
   int _cooldownSec = 0;
   Timer? _cooldownTimer;
 
@@ -199,9 +202,12 @@ class _ChangePasswordSheetBodyState
   }
 
   Future<void> _sendCode() async {
-    if (_cooldownSec > 0) return;
+    if (_cooldownSec > 0 || _sendingCode) return;
     final email = ref.read(authSessionProvider).email ?? '';
-    setState(() => _errorText = null);
+    setState(() {
+      _sendingCode = true;
+      _errorText = null;
+    });
     try {
       final code = await ref
           .read(authSessionProvider.notifier)
@@ -227,7 +233,9 @@ class _ChangePasswordSheetBodyState
         icon: FLucideIcons.mailCheck,
       );
     } on AuthException catch (e) {
-      setState(() => _errorText = e.message);
+      if (mounted) setState(() => _errorText = e.message);
+    } finally {
+      if (mounted) setState(() => _sendingCode = false);
     }
   }
 
@@ -249,11 +257,13 @@ class _ChangePasswordSheetBodyState
           );
       if (!mounted) return;
       Navigator.of(context).pop();
-      showGlassToast(
-        context,
-        message: '密码已更新，其他设备已自动下线',
-        icon: FLucideIcons.shieldCheck,
-      );
+      if (widget.hostContext.mounted) {
+        showGlassToast(
+          widget.hostContext,
+          message: '密码已更新，其他设备已自动下线',
+          icon: FLucideIcons.shieldCheck,
+        );
+      }
     } on AuthException catch (e) {
       if (mounted) setState(() => _errorText = e.message);
     } finally {

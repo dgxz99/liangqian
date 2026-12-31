@@ -36,6 +36,7 @@ class _BudgetSettingSheetBodyState
   final _amountCtrl = TextEditingController();
   bool _applyDefault = true;
   bool _initialized = false;
+  bool _submitting = false;
   String? _errorText;
 
   @override
@@ -59,7 +60,10 @@ class _BudgetSettingSheetBodyState
     if (!_initialized && budget != null) {
       _initialized = true;
       _applyDefault = !budget.isMonthOverride;
-      _amountCtrl.text = (budget.amountCents / 100).toStringAsFixed(2);
+      _amountCtrl.text = MoneyFormatter.formatCents(
+        budget.amountCents,
+        withSymbol: false,
+      ).replaceAll(',', '');
     }
 
     final monthTitle = DateTimeBoundary.formatMonthKeyCn(widget.monthKey);
@@ -103,27 +107,36 @@ class _BudgetSettingSheetBodyState
           ),
           const SizedBox(height: 18),
           FButton(
-            onPress: () async {
-              final cents = MoneyFormatter.parseYuanToCents(_amountCtrl.text);
-              if (cents == null || cents <= 0) {
-                setState(() => _errorText = '请输入大于 0 的金额');
-                return;
-              }
-              final scopeKey = _applyDefault
-                  ? BudgetRepository.defaultScopeKey
-                  : widget.monthKey;
-              await ref
-                  .read(budgetRepositoryProvider)
-                  .upsertBudget(
-                    accountBookId: widget.bookId,
-                    scopeKey: scopeKey,
-                    amountCents: cents,
-                  );
-              if (context.mounted) {
-                showGlassToast(context, message: '预算已更新');
-                Navigator.of(context).pop();
-              }
-            },
+            onPress: _submitting
+                ? null
+                : () async {
+                    final cents = MoneyFormatter.parseYuanToCents(
+                      _amountCtrl.text,
+                    );
+                    if (cents == null || cents <= 0) {
+                      setState(() => _errorText = '请输入大于 0 的金额');
+                      return;
+                    }
+                    setState(() => _submitting = true);
+                    try {
+                      final scopeKey = _applyDefault
+                          ? BudgetRepository.defaultScopeKey
+                          : widget.monthKey;
+                      await ref
+                          .read(budgetRepositoryProvider)
+                          .upsertBudget(
+                            accountBookId: widget.bookId,
+                            scopeKey: scopeKey,
+                            amountCents: cents,
+                          );
+                      if (context.mounted) {
+                        showGlassToast(context, message: '预算已更新');
+                        Navigator.of(context).pop();
+                      }
+                    } finally {
+                      if (mounted) setState(() => _submitting = false);
+                    }
+                  },
             child: const Text('保存预算'),
           ),
           if (budget != null) ...[

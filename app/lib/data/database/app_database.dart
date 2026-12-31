@@ -24,7 +24,8 @@ class AccountBooks extends Table {
   IntColumn get deletedAt => integer().nullable()();
 
   /// 客户端专属字段：`local_only`（纯本地）或 `cloud`（已绑定账号参与云同步）。
-  TextColumn get syncScope => text().withDefault(const Constant('local_only'))();
+  TextColumn get syncScope =>
+      text().withDefault(const Constant('local_only'))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -90,10 +91,7 @@ class PaymentMethods extends Table {
   name: 'idx_bills_book_batch',
   columns: {#accountBookId, #importBatchId},
 )
-@TableIndex(
-  name: 'idx_bills_book_dedup',
-  columns: {#accountBookId, #dedupHash},
-)
+@TableIndex(name: 'idx_bills_book_dedup', columns: {#accountBookId, #dedupHash})
 class Bills extends Table {
   TextColumn get id => text()();
   TextColumn get accountBookId => text()();
@@ -187,7 +185,8 @@ class MediaAssets extends Table {
   TextColumn get localPath => text().nullable()();
 
   /// 客户端专属字段：上传状态 `pending` / `uploaded` / `failed`。
-  TextColumn get uploadStatus => text().withDefault(const Constant('pending'))();
+  TextColumn get uploadStatus =>
+      text().withDefault(const Constant('pending'))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

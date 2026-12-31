@@ -23,8 +23,7 @@ class _StepClock implements AppClock {
   int nowUtcMs() => _ms += 1000;
 
   @override
-  DateTime nowUtc() =>
-      DateTime.fromMillisecondsSinceEpoch(_ms, isUtc: true);
+  DateTime nowUtc() => DateTime.fromMillisecondsSinceEpoch(_ms, isUtc: true);
 }
 
 void main() {
@@ -95,8 +94,20 @@ void main() {
     });
 
     test('账单 CRUD、按月实时汇总、软删除与 3 秒撤销恢复以及最近商户查询', () async {
-      final dec10 = DateTime(2026, 12, 10, 12, 30).toUtc().millisecondsSinceEpoch;
-      final dec12 = DateTime(2026, 12, 12, 19, 15).toUtc().millisecondsSinceEpoch;
+      final dec10 = DateTime(
+        2026,
+        12,
+        10,
+        12,
+        30,
+      ).toUtc().millisecondsSinceEpoch;
+      final dec12 = DateTime(
+        2026,
+        12,
+        12,
+        19,
+        15,
+      ).toUtc().millisecondsSinceEpoch;
 
       final b1 = await billRepo.createBill(
         accountBookId: bookId,
@@ -129,7 +140,9 @@ void main() {
       expect(summary1.dayGroups.last.items.first.displayTitle, '餐饮 · 瑞幸咖啡');
 
       // 最近商户快选查询
-      final merchants = await billRepo.getRecentMerchants(accountBookId: bookId);
+      final merchants = await billRepo.getRecentMerchants(
+        accountBookId: bookId,
+      );
       expect(merchants, ['瑞幸咖啡']);
 
       // 软删除后汇总立即扣减
@@ -173,8 +186,13 @@ void main() {
         accountBookId: bookId,
         transactionType: TransactionType.expense,
         amountCents: 6800,
-        occurredAtUtcMs:
-            DateTime(2026, 12, 14, 18, 0).toUtc().millisecondsSinceEpoch,
+        occurredAtUtcMs: DateTime(
+          2026,
+          12,
+          14,
+          18,
+          0,
+        ).toUtc().millisecondsSinceEpoch,
         categoryId: foodCatId,
         paymentMethodId: wechatPayId,
         attachmentAssetIds: [asset1.id, asset2.id],

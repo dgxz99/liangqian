@@ -6,8 +6,8 @@
 
 ## ADDED Requirements
 
-### Requirement: 多源 CSV 账单文件解析与适配器识别
-The client application SHALL provide format adapters for Xiaomi Wallet (`import_xiaomi`), Shark Accounting (`import_shark`), and generic CSV (`import_generic`) exports, parsing transaction type, positive amount in integer cents, occurred timestamp, raw category name, raw payment method name, merchant, remark, and optional `external_ref` locally on-device.
+### Requirement: 多源表格账单文件解析与适配器识别
+The client application SHALL provide format adapters for Xiaomi Wallet (`import_xiaomi`), Shark Accounting (`import_shark`), and generic table (`import_generic`) exports supporting both native `.xlsx` and `.csv`, parsing transaction type, positive amount in integer cents, occurred timestamp, raw category name, raw payment method name, merchant, remark, and optional `external_ref` locally on-device.
 
 #### Scenario: 导入有效账单文件进入预览阶段
 - **WHEN** 用户选择导入源类型并选取对应的本地 CSV 文件（支持 UTF-8 / UTF-8 BOM 等常见编码）
@@ -31,8 +31,8 @@ The client application SHALL compute `dedup_hash` (`sha256(bookId + occurredAtMi
 - **WHEN** 用户将已导入过的同一份小米钱包 CSV 文件再次导入到同一账本
 - **THEN** 系统检测到所有记录的 `dedup_hash` 已命中，跳过重复账单并将批次 `imported_count` 记为 `0`、`skipped_count` 记为跳过条数，避免产生重复流水
 
-### Requirement: 导入批次记录与一键整批撤销
-The client application SHALL list historical import batches (`import_batches`) for the active book showing source, file name, import time, imported/skipped counts, and rollback state, and MUST allow one-tap rollback of any unrolled batch by atomically soft-deleting all bills associated with `import_batch_id` and setting `rolled_back_at`.
+### Requirement: 导入批次记录、账单导出与一键整批撤销
+The client application SHALL list historical import batches (`import_batches`) grouped monthly across books showing source, book name, import time, imported/skipped counts, and rollback state (displaying file name in rollback confirmation), support local `.xlsx`/`.csv` export with date-range and type filters, and MUST allow one-tap rollback of any unrolled batch by atomically soft-deleting all bills associated with `import_batch_id` and setting `rolled_back_at`.
 
 #### Scenario: 一键整批撤销导入批次
 - **WHEN** 用户在导入历史中对某未撤销批次点击「撤销本次导入」并二次确认

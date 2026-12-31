@@ -18,9 +18,10 @@ class BillListItem {
   TransactionType get type => TransactionType.fromDb(bill.transactionType);
 
   /// 本地时区发生时刻。
-  DateTime get occurredLocal =>
-      DateTime.fromMillisecondsSinceEpoch(bill.occurredAt, isUtc: true)
-          .toLocal();
+  DateTime get occurredLocal => DateTime.fromMillisecondsSinceEpoch(
+    bill.occurredAt,
+    isUtc: true,
+  ).toLocal();
 
   /// 主标题：若含商户则为 `分类 · 商户`，否则为 `分类名`。
   String get displayTitle {
@@ -70,10 +71,7 @@ class MonthlyLedgerSummary {
 
 /// 单张账单图片附件关联与媒体元数据。
 class BillAttachmentItem {
-  const BillAttachmentItem({
-    required this.attachment,
-    required this.asset,
-  });
+  const BillAttachmentItem({required this.attachment, required this.asset});
 
   final BillAttachmentRow attachment;
   final MediaAssetRow asset;
@@ -81,10 +79,7 @@ class BillAttachmentItem {
 
 /// 账单半屏详情抽屉完整数据（含联表主体与排序后的图片画廊）。
 class BillDetailData {
-  const BillDetailData({
-    required this.item,
-    required this.attachments,
-  });
+  const BillDetailData({required this.item, required this.attachments});
 
   final BillListItem item;
   final List<BillAttachmentItem> attachments;
@@ -92,10 +87,7 @@ class BillDetailData {
 
 /// 账本管理页卡片展示的当月支出与笔数轻量快照。
 class BookMonthStat {
-  const BookMonthStat({
-    required this.expenseCents,
-    required this.billCount,
-  });
+  const BookMonthStat({required this.expenseCents, required this.billCount});
 
   final int expenseCents;
   final int billCount;

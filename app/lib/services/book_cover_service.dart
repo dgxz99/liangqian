@@ -60,7 +60,10 @@ class BookCoverService {
       }
     } catch (_) {
       // 模拟器或无原生编码器环境下回退原图字节，保证功能稳定可用
-      final origExt = p.extension(picked.path).replaceFirst('.', '').toLowerCase();
+      final origExt = p
+          .extension(picked.path)
+          .replaceFirst('.', '')
+          .toLowerCase();
       if (origExt == 'png') {
         ext = 'png';
         mimeType = 'image/png';
@@ -80,31 +83,41 @@ class BookCoverService {
     // 3. 写入 media_assets 元数据（支持第二批云同步上传）
     final now = clock.nowUtcMs();
     final assetId = idGenerator.nextId();
-    await db.into(db.mediaAssets).insert(
-      MediaAssetsCompanion.insert(
-        id: assetId,
-        usageType: MediaUsageType.bookCover.dbValue,
-        mimeType: mimeType,
-        sizeBytes: compressedBytes.length,
-        sha256: hash,
-        localPath: Value(relativePath),
-        uploadStatus: Value(MediaUploadStatus.pending.dbValue),
-        createdAt: now,
-      ),
-    );
+    await db
+        .into(db.mediaAssets)
+        .insert(
+          MediaAssetsCompanion.insert(
+            id: assetId,
+            usageType: MediaUsageType.bookCover.dbValue,
+            mimeType: mimeType,
+            sizeBytes: compressedBytes.length,
+            sha256: hash,
+            localPath: Value(relativePath),
+            uploadStatus: Value(MediaUploadStatus.pending.dbValue),
+            createdAt: now,
+          ),
+        );
     return assetId;
   }
 
-  /// 按 `media_assets.id` 解析本地沙盒封面文件，不存在时返回 `null`。
+  /// 按 `media_assets.id` 解析本地沙盒封面文件，拦截路径穿越并在缺失时返回 `null`。
   Future<File?> resolveCoverFile(String assetId) async {
-    final row = await (db.select(
-      db.mediaAssets,
-    )..where((t) => t.id.equals(assetId) & t.deletedAt.isNull())).getSingleOrNull();
+    final row =
+        await (db.select(db.mediaAssets)
+              ..where((t) => t.id.equals(assetId) & t.deletedAt.isNull()))
+            .getSingleOrNull();
     final relPath = row?.localPath;
-    if (relPath == null || relPath.isEmpty) return null;
+    if (relPath == null || relPath.isEmpty || p.isAbsolute(relPath)) {
+      return null;
+    }
 
     final docDir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(docDir.path, relPath));
+    final baseCanonical = p.canonicalize(docDir.path);
+    final resolvedCanonical = p.canonicalize(p.join(baseCanonical, relPath));
+    if (!p.isWithin(baseCanonical, resolvedCanonical)) {
+      return null;
+    }
+    final file = File(resolvedCanonical);
     return await file.exists() ? file : null;
   }
 }

@@ -53,10 +53,8 @@ class _BillDetailSheetBody extends ConsumerWidget {
         padding: EdgeInsets.all(32),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text('加载失败：$e'),
-      ),
+      error: (e, _) =>
+          Padding(padding: const EdgeInsets.all(24), child: Text('加载失败：$e')),
       data: (detail) {
         if (detail == null) {
           return const Padding(
@@ -424,69 +422,66 @@ class _DetailAttachmentGallery extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mediaService = ref.watch(localMediaServiceProvider);
     final tokens = context.lqTokens;
     const thumbSize = 84.0;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final cachePx = (thumbSize * dpr).round().clamp(120, 480);
 
-    return FutureBuilder<List<File?>>(
-      future: Future.wait(
-        attachments.map((a) => mediaService.resolveLocalFile(a.asset.localPath)),
-      ),
-      builder: (ctx, snapshot) {
-        final files = snapshot.data;
-        if (files == null) {
-          return const SizedBox(height: thumbSize);
-        }
-        final validFiles = files.whereType<File>().toList();
-        if (validFiles.isEmpty) return const SizedBox.shrink();
+    final asyncFiles = [
+      for (final a in attachments)
+        if (a.asset.localPath != null && a.asset.localPath!.isNotEmpty)
+          ref.watch(localMediaFileProvider(a.asset.localPath!)),
+    ];
+    if (asyncFiles.any((a) => a.isLoading && !a.hasValue)) {
+      return const SizedBox(height: thumbSize);
+    }
+    final validFiles = asyncFiles
+        .map((a) => a.valueOrNull)
+        .whereType<File>()
+        .toList();
+    if (validFiles.isEmpty) return const SizedBox.shrink();
 
-        return SizedBox(
-          height: thumbSize,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: validFiles.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (itemCtx, index) {
-              final file = validFiles[index];
-              return GestureDetector(
-                onTap: () {
-                  Navigator.of(itemCtx).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ImageLightboxPage(
-                        files: validFiles,
-                        initialIndex: index,
-                      ),
-                    ),
-                  );
-                },
-                child: Container(
-                  width: thumbSize,
-                  height: thumbSize,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: tokens.cardBorder, width: 0.9),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Image.file(
-                    file,
-                    fit: BoxFit.cover,
-                    cacheWidth: cachePx,
-                    errorBuilder: (_, _, _) => Center(
-                      child: Icon(
-                        FLucideIcons.imageOff,
-                        size: 20,
-                        color: tokens.textTertiary,
-                      ),
-                    ),
-                  ),
+    return SizedBox(
+      height: thumbSize,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: validFiles.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (itemCtx, index) {
+          final file = validFiles[index];
+          return GestureDetector(
+            onTap: () {
+              Navigator.of(itemCtx).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ImageLightboxPage(files: validFiles, initialIndex: index),
                 ),
               );
             },
-          ),
-        );
-      },
+            child: Container(
+              width: thumbSize,
+              height: thumbSize,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: tokens.cardBorder, width: 0.9),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.file(
+                file,
+                fit: BoxFit.cover,
+                cacheWidth: cachePx,
+                errorBuilder: (_, _, _) => Center(
+                  child: Icon(
+                    FLucideIcons.imageOff,
+                    size: 20,
+                    color: tokens.textTertiary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

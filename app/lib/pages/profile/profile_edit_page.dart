@@ -25,6 +25,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   late final TextEditingController _nicknameCtrl;
   late final TextEditingController _bioCtrl;
   late UserGender _selectedGender;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -43,19 +44,25 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   }
 
   Future<void> _save() async {
-    final name = _nicknameCtrl.text.trim();
-    await ref
-        .read(userProfileProvider.notifier)
-        .updateProfile(
-          LocalUserProfile(
-            nickname: name.isEmpty ? '两钱用户' : name,
-            bio: _bioCtrl.text.trim(),
-            gender: _selectedGender,
-          ),
-        );
-    if (!mounted) return;
-    showGlassToast(context, message: '资料已保存', icon: FLucideIcons.check);
-    Navigator.of(context).pop();
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final name = _nicknameCtrl.text.trim();
+      await ref
+          .read(userProfileProvider.notifier)
+          .updateProfile(
+            LocalUserProfile(
+              nickname: name.isEmpty ? '两钱用户' : name,
+              bio: _bioCtrl.text.trim(),
+              gender: _selectedGender,
+            ),
+          );
+      if (!mounted) return;
+      showGlassToast(context, message: '资料已保存', icon: FLucideIcons.check);
+      Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -107,67 +114,74 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                   children: [
                     // 1. 顶部居中 80×80 头像预览 + 相机徽标
                     Center(
-                      child: SizedBox(
-                        width: 84,
-                        height: 84,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            FrostedSurfaceCard(
-                              borderRadius: 999,
-                              padding: const EdgeInsets.all(4),
-                              child: Container(
-                                width: 76,
-                                height: 76,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      tokens.accentSoft,
-                                      tokens.accent.withValues(alpha: 0.28),
-                                    ],
+                      child: GestureDetector(
+                        onTap: () => showGlassToast(
+                          context,
+                          message: '自定义头像上传将在云同步阶段开放',
+                          icon: FLucideIcons.camera,
+                        ),
+                        child: SizedBox(
+                          width: 84,
+                          height: 84,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              FrostedSurfaceCard(
+                                borderRadius: 999,
+                                padding: const EdgeInsets.all(4),
+                                child: Container(
+                                  width: 76,
+                                  height: 76,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        tokens.accentSoft,
+                                        tokens.accent.withValues(alpha: 0.28),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  previewInitial,
-                                  style: TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w800,
-                                    color: tokens.accent,
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    previewInitial,
+                                    style: TextStyle(
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w800,
+                                      color: tokens.accent,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: tokens.orbGradientColors,
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: tokens.orbGradientColors,
+                                    ),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 1.5,
+                                    ),
                                   ),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 1.5,
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    FLucideIcons.camera,
+                                    size: 13.5,
+                                    color: tokens.orbIconColor,
                                   ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Icon(
-                                  FLucideIcons.camera,
-                                  size: 13.5,
-                                  color: tokens.orbIconColor,
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -53,7 +53,9 @@ class AmountExpressionEvaluator {
 
   /// 输入数字键 `0`~`9`。
   void inputDigit(String digit) {
-    if (digit.length != 1 || digit.codeUnitAt(0) < 48 || digit.codeUnitAt(0) > 57) {
+    if (digit.length != 1 ||
+        digit.codeUnitAt(0) < 48 ||
+        digit.codeUnitAt(0) > 57) {
       return;
     }
 

@@ -126,8 +126,13 @@ class BillExportService {
     return value;
   }
 
+  static final RegExp _xmlIllegalControlChars = RegExp(
+    r'[\x00-\x08\x0B\x0C\x0E-\x1F]',
+  );
+
   static String _escapeXml(String value) {
     return value
+        .replaceAll(_xmlIllegalControlChars, '')
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;')

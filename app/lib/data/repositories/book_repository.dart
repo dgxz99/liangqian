@@ -75,28 +75,30 @@ class BookRepository {
       final existing = await getActiveBooks();
       final nextSort = existing.isEmpty
           ? 0
-          : existing
-                    .map((b) => b.sortOrder)
-                    .reduce((a, b) => a > b ? a : b) +
+          : existing.map((b) => b.sortOrder).reduce((a, b) => a > b ? a : b) +
                 1;
 
       // 1. 创建账本主体记录（默认 local_only）
       final bookId = idGenerator.nextId();
-      await db.into(db.accountBooks).insert(
-        AccountBooksCompanion.insert(
-          id: bookId,
-          name: trimmedName,
-          description: Value(
-            description?.trim().isEmpty ?? true ? null : description!.trim(),
-          ),
-          coverAssetId: Value(coverAssetId),
-          type: Value(bookType.dbValue),
-          sortOrder: Value(nextSort),
-          createdAt: now,
-          updatedAt: now,
-          syncScope: Value(SyncScope.localOnly.dbValue),
-        ),
-      );
+      await db
+          .into(db.accountBooks)
+          .insert(
+            AccountBooksCompanion.insert(
+              id: bookId,
+              name: trimmedName,
+              description: Value(
+                description?.trim().isEmpty ?? true
+                    ? null
+                    : description!.trim(),
+              ),
+              coverAssetId: Value(coverAssetId),
+              type: Value(bookType.dbValue),
+              sortOrder: Value(nextSort),
+              createdAt: now,
+              updatedAt: now,
+              syncScope: Value(SyncScope.localOnly.dbValue),
+            ),
+          );
 
       // 2. 按初始化模式写入分类与支付方式
       switch (initMode) {
@@ -144,30 +146,43 @@ class BookRepository {
     final descVal = description?.trim().isEmpty ?? true
         ? null
         : description!.trim();
+    // 同步出口保护：仅真实 media_assets UUID 允许作为云端 cover_asset_id 推送，本地预设图标编码不污染 UUID 外键
+    final cloudCoverAssetId =
+        (coverAssetId != null && !coverAssetId.startsWith('icon:'))
+        ? coverAssetId
+        : null;
 
-    await (db.update(db.accountBooks)..where((t) => t.id.equals(bookId))).write(
-      AccountBooksCompanion(
-        name: Value(trimmed),
-        description: Value(descVal),
-        type: bookType != null ? Value(bookType.dbValue) : const Value.absent(),
-        coverAssetId: updateCover ? Value(coverAssetId) : const Value.absent(),
-        updatedAt: Value(now),
-      ),
-    );
+    await db.transaction(() async {
+      await (db.update(
+        db.accountBooks,
+      )..where((t) => t.id.equals(bookId))).write(
+        AccountBooksCompanion(
+          name: Value(trimmed),
+          description: Value(descVal),
+          type: bookType != null
+              ? Value(bookType.dbValue)
+              : const Value.absent(),
+          coverAssetId: updateCover
+              ? Value(coverAssetId)
+              : const Value.absent(),
+          updatedAt: Value(now),
+        ),
+      );
 
-    await outboxWriter.recordIfCloud(
-      accountBookId: bookId,
-      entityType: 'account_book',
-      entityId: bookId,
-      opType: SyncOpType.upsert,
-      payload: {
-        'id': bookId,
-        'name': trimmed,
-        'description': descVal,
-        if (bookType != null) 'type': bookType.dbValue,
-        if (updateCover) 'cover_asset_id': coverAssetId,
-      },
-    );
+      await outboxWriter.recordIfCloud(
+        accountBookId: bookId,
+        entityType: 'account_book',
+        entityId: bookId,
+        opType: SyncOpType.upsert,
+        payload: {
+          'id': bookId,
+          'name': trimmed,
+          'description': descVal,
+          if (bookType != null) 'type': bookType.dbValue,
+          if (updateCover) 'cover_asset_id': cloudCoverAssetId,
+        },
+      );
+    });
   }
 
   /// 软删除账本，禁止删除最后一个剩余账本。
@@ -221,34 +236,38 @@ class BookRepository {
       final order = cat.transactionType == TransactionType.expense
           ? expenseOrder++
           : incomeOrder++;
-      await db.into(db.categories).insert(
-        CategoriesCompanion.insert(
-          id: idGenerator.nextId(),
-          accountBookId: bookId,
-          transactionType: cat.transactionType.dbValue,
-          name: cat.name,
-          iconKey: cat.iconKey,
-          colorKey: Value(cat.colorKey.key),
-          sortOrder: Value(order),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await db
+          .into(db.categories)
+          .insert(
+            CategoriesCompanion.insert(
+              id: idGenerator.nextId(),
+              accountBookId: bookId,
+              transactionType: cat.transactionType.dbValue,
+              name: cat.name,
+              iconKey: cat.iconKey,
+              colorKey: Value(cat.colorKey.key),
+              sortOrder: Value(order),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
     }
 
     for (var i = 0; i < template.paymentMethods.length; i++) {
       final pm = template.paymentMethods[i];
-      await db.into(db.paymentMethods).insert(
-        PaymentMethodsCompanion.insert(
-          id: idGenerator.nextId(),
-          accountBookId: bookId,
-          name: pm.name,
-          iconKey: pm.iconKey,
-          sortOrder: Value(i),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await db
+          .into(db.paymentMethods)
+          .insert(
+            PaymentMethodsCompanion.insert(
+              id: idGenerator.nextId(),
+              accountBookId: bookId,
+              name: pm.name,
+              iconKey: pm.iconKey,
+              sortOrder: Value(i),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
     }
   }
 
@@ -270,19 +289,21 @@ class BookRepository {
             .get();
 
     for (final cat in sourceCats) {
-      await db.into(db.categories).insert(
-        CategoriesCompanion.insert(
-          id: idGenerator.nextId(),
-          accountBookId: targetBookId,
-          transactionType: cat.transactionType,
-          name: cat.name,
-          iconKey: cat.iconKey,
-          colorKey: Value(cat.colorKey),
-          sortOrder: Value(cat.sortOrder),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await db
+          .into(db.categories)
+          .insert(
+            CategoriesCompanion.insert(
+              id: idGenerator.nextId(),
+              accountBookId: targetBookId,
+              transactionType: cat.transactionType,
+              name: cat.name,
+              iconKey: cat.iconKey,
+              colorKey: Value(cat.colorKey),
+              sortOrder: Value(cat.sortOrder),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
     }
 
     final sourcePays =
@@ -297,17 +318,19 @@ class BookRepository {
             .get();
 
     for (final pm in sourcePays) {
-      await db.into(db.paymentMethods).insert(
-        PaymentMethodsCompanion.insert(
-          id: idGenerator.nextId(),
-          accountBookId: targetBookId,
-          name: pm.name,
-          iconKey: pm.iconKey,
-          sortOrder: Value(pm.sortOrder),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await db
+          .into(db.paymentMethods)
+          .insert(
+            PaymentMethodsCompanion.insert(
+              id: idGenerator.nextId(),
+              accountBookId: targetBookId,
+              name: pm.name,
+              iconKey: pm.iconKey,
+              sortOrder: Value(pm.sortOrder),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
     }
   }
 }

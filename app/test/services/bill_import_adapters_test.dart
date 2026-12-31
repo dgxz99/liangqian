@@ -101,7 +101,8 @@ Uint8List _buildRealXiaomiXlsxBytes() {
 void main() {
   group('三源第三方 CSV 账单适配器（小米钱包 / 鲨鱼记账 / 通用 CSV）', () {
     test('XiaomiWalletCsvAdapter 支持 UTF-8 BOM、前置说明行、跳过不计收支与防重指纹计算', () {
-      const sampleCsv = '\uFEFF小米钱包账单明细导出\n'
+      const sampleCsv =
+          '\uFEFF小米钱包账单明细导出\n'
           '导出时间：2026-12-31\n'
           '交易时间,交易分类,交易对方,商品说明,收/支,金额(元),支付方式,交易单号\n'
           '2026-12-20 12:30:15,餐饮美食,瑞幸咖啡,生椰拿铁,支出,¥18.50,微信零钱,XM20261220001\n'
@@ -138,7 +139,8 @@ void main() {
     });
 
     test('SharkAccountingCsvAdapter 正确解析鲨鱼记账格式', () {
-      const sampleCsv = '日期,类型,类别,金额,账户,备注\n'
+      const sampleCsv =
+          '日期,类型,类别,金额,账户,备注\n'
           '2026/12/18 18:45,支出,零食烟酒,26.8,中信信用卡,下班买水果\n'
           '2026年12月19日 08:20,收入,兼职,300,支付宝,设计稿费\n';
 
@@ -155,7 +157,8 @@ void main() {
     });
 
     test('GenericCsvAdapter 兼容英文表头并在格式不匹配或空文件时安全报错', () {
-      const englishCsv = 'date,type,category,amount,payment_method,merchant,note\n'
+      const englishCsv =
+          'date,type,category,amount,payment_method,merchant,note\n'
           '2026-12-25 14:10,expense,Coffee,32.5,WeChat,Starbucks,Latte\n';
 
       const adapter = GenericCsvAdapter();
@@ -171,6 +174,28 @@ void main() {
       final broken = adapter.parse('姓名,电话,地址\n张三,13800000000,北京\n');
       expect(broken.isValid, isFalse);
       expect(broken.errorMessage, isNotNull);
+    });
+
+    test('无收支类型列时严格按正负号区分收入与支出，并拒绝 2026-02-31 等非法日期', () {
+      const adapter = GenericCsvAdapter();
+      const csv = '''
+日期,分类,金额,备注
+2026-12-01 09:00,工资,+5000.00,月薪入账
+2026-12-02 12:30,餐饮,-32.50,午饭
+2024-02-29 18:00,餐饮,-18.00,闰年有效日期
+2026-02-31 10:00,购物,-99.00,非法日期应跳过
+''';
+      final result = adapter.parse(csv);
+      expect(result.isValid, isTrue);
+      expect(result.records.length, 3);
+      expect(result.skippedRows, 1);
+
+      expect(result.records[0].transactionType, TransactionType.income);
+      expect(result.records[0].amountCents, 500000);
+      expect(result.records[1].transactionType, TransactionType.expense);
+      expect(result.records[1].amountCents, 3250);
+      expect(result.records[2].transactionType, TransactionType.expense);
+      expect(result.records[2].amountCents, 1800);
     });
 
     test('原生解析真实小米钱包 6 列 .xlsx（含空分类子类不偏移、非空子类并入备注与精确整数分）', () {
@@ -203,7 +228,13 @@ void main() {
 
     test('BillExportService 导出 .xlsx / .csv 并可由通用表格适配器无损回读', () {
       const exportService = BillExportService();
-      final nowMs = DateTime(2026, 12, 31, 15, 20).toUtc().millisecondsSinceEpoch;
+      final nowMs = DateTime(
+        2026,
+        12,
+        31,
+        15,
+        20,
+      ).toUtc().millisecondsSinceEpoch;
       final sampleItems = [
         BillListItem(
           bill: BillRow(

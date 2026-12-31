@@ -69,13 +69,17 @@ class _UnifiedDateTimeSheetBodyState extends State<_UnifiedDateTimeSheetBody> {
   // 24h 时刻滚轮控制器
   FixedExtentScrollController? _hourCtrl;
   FixedExtentScrollController? _minuteCtrl;
+  final List<FixedExtentScrollController> _retiredControllers = [];
 
   DateTime get _todayDate =>
       DateTime(widget.now.year, widget.now.month, widget.now.day);
 
-  DateTime get _yesterdayDate => _todayDate.subtract(const Duration(days: 1));
+  /// 使用日历天减法计算昨天/前天，规避春季夏令时（23 小时日）导致的偏移 Bug。
+  DateTime get _yesterdayDate =>
+      DateTime(widget.now.year, widget.now.month, widget.now.day - 1);
 
-  DateTime get _dayBeforeDate => _todayDate.subtract(const Duration(days: 2));
+  DateTime get _dayBeforeDate =>
+      DateTime(widget.now.year, widget.now.month, widget.now.day - 2);
 
   DateTime get _combined => DateTime(
     _selectedDate.year,
@@ -104,12 +108,19 @@ class _UnifiedDateTimeSheetBodyState extends State<_UnifiedDateTimeSheetBody> {
     _draftMonth = _displayedMonth.month;
   }
 
+  void _retireController(FixedExtentScrollController? ctrl) {
+    if (ctrl != null) _retiredControllers.add(ctrl);
+  }
+
   @override
   void dispose() {
     _yearCtrl?.dispose();
     _monthCtrl?.dispose();
     _hourCtrl?.dispose();
     _minuteCtrl?.dispose();
+    for (final c in _retiredControllers) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -130,8 +141,8 @@ class _UnifiedDateTimeSheetBodyState extends State<_UnifiedDateTimeSheetBody> {
   }
 
   void _openYearMonthView() {
-    _yearCtrl?.dispose();
-    _monthCtrl?.dispose();
+    _retireController(_yearCtrl);
+    _retireController(_monthCtrl);
     _draftYear = _displayedMonth.year.clamp(_minYear, _maxYear);
     _draftMonth = _displayedMonth.month;
     _yearCtrl = FixedExtentScrollController(initialItem: _draftYear - _minYear);
@@ -150,8 +161,8 @@ class _UnifiedDateTimeSheetBodyState extends State<_UnifiedDateTimeSheetBody> {
   }
 
   void _openTimeWheelView() {
-    _hourCtrl?.dispose();
-    _minuteCtrl?.dispose();
+    _retireController(_hourCtrl);
+    _retireController(_minuteCtrl);
     _hourCtrl = FixedExtentScrollController(initialItem: _hour);
     _minuteCtrl = FixedExtentScrollController(initialItem: _minute);
     setState(() => _step = _DateTimeSheetStep.timeWheel);

@@ -1,58 +1,126 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/sync/sync_contracts.dart';
 import '../models/auth_models.dart';
 import '../providers/app_providers.dart';
+import '../utils/app_clock.dart';
+import '../utils/id_generator.dart';
+import 'preferences_service.dart';
 
-/// 邮箱账号认证状态管理器（本地离线闭环 + 二期云端 HTTP 认证无缝替换边界）。
-///
-/// 完整覆盖 `docs/DESIGN.md` v13 第 `12` / `31` / `32` / `33` 屏的所有交互闭环：
-/// - 邮箱 + 6 位验证码登录 / 注册
-/// - 邮箱 + 密码登录
-/// - 忘记密码 / 重置密码（递增 `tokenVersion` 失效旧设备）
-/// - 修改密码（原密码验证 | 邮箱验证码 双模式，递增 `tokenVersion`）
-/// - 退出其他设备（递增 `tokenVersion`）
-/// - 退出登录（保留本地账单与数据，切回游客态）
-/// - 永久注销账号（校验邮箱验证码后清除账号会话与密码摘要，切回游客态）
-class AuthSessionNotifier extends Notifier<AuthSession> {
+class _IssuedCodeRecord {
+  _IssuedCodeRecord({required this.code, required this.expiresAtMs});
+
+  final String code;
+  final int expiresAtMs;
+  int failedAttempts = 0;
+}
+
+/// 一期本地离线认证网关实现（实现 [AuthGateway] 接缝，二期直接替换为 HTTP/JWT 实现）：
+/// - 密码按邮箱严格隔离保存，使用 16 字节随机盐 + 10,000 轮 HMAC-SHA256 拉伸；
+/// - 验证码必须先调用 [sendEmailCode] 签发，具 5 分钟有效期、最多 5 次试错保护，且校验通过即单次消费清除；
+/// - 未设密账号严格拒绝密码登录与「原密码验证」改密分支，杜绝跨账号串扰与空摘要绕过。
+class LocalPreviewAuthGateway implements AuthGateway {
+  LocalPreviewAuthGateway({
+    required this.preferences,
+    required this.idGenerator,
+    required this.clock,
+  });
+
   static const String previewVerificationCode = '123456';
+  static const int _codeTtlMs = 5 * 60 * 1000;
+  static const int _maxVerifyAttempts = 5;
+  static const int _stretchIterations = 10000;
 
-  final Map<String, String> _issuedCodes = {};
+  final PreferencesService preferences;
+  final IdGenerator idGenerator;
+  final AppClock clock;
+
+  final Map<String, _IssuedCodeRecord> _issuedCodes = {};
+  final Random _secureRandom = Random.secure();
 
   @override
-  AuthSession build() => ref.read(preferencesServiceProvider).getAuthSession();
+  AuthSession get currentSession => preferences.getAuthSession();
 
-  String _hashPassword(String email, String password) {
-    final normalized = '${email.trim().toLowerCase()}::$password';
-    return sha256.convert(utf8.encode(normalized)).toString();
+  @override
+  bool get isSignedIn => currentSession.isSignedIn;
+
+  @override
+  String? get currentUserId => currentSession.userId;
+
+  String _generateSaltHex() {
+    final bytes = List<int>.generate(16, (_) => _secureRandom.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
-  /// 向指定邮箱派发 6 位验证码（离线预览模式固定派发 `123456` 方便真机/测试验证）。
+  /// 10,000 轮 HMAC-SHA256 迭代拉伸（配合按账号独立随机盐，避免单轮无盐弱哈希）。
+  String _stretchPassword({
+    required String email,
+    required String password,
+    required String saltHex,
+  }) {
+    final key = utf8.encode('$saltHex::${email.trim().toLowerCase()}');
+    var digest = Hmac(sha256, key).convert(utf8.encode(password)).bytes;
+    for (var i = 1; i < _stretchIterations; i++) {
+      digest = Hmac(sha256, key).convert(digest).bytes;
+    }
+    return base64Encode(digest);
+  }
+
+  bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  @override
   Future<String> sendEmailCode(String email) async {
     final trimmed = email.trim().toLowerCase();
     if (!AuthSession.isValidEmail(trimmed)) {
       throw const AuthException('请输入正确的邮箱地址');
     }
-    _issuedCodes[trimmed] = previewVerificationCode;
+    _issuedCodes[trimmed] = _IssuedCodeRecord(
+      code: previewVerificationCode,
+      expiresAtMs: clock.nowUtcMs() + _codeTtlMs,
+    );
     return previewVerificationCode;
   }
 
-  void _verifyCode(String email, String code) {
+  void _consumeVerifiedCode(String email, String code) {
     final trimmedEmail = email.trim().toLowerCase();
     final trimmedCode = code.trim();
     if (!AuthSession.isValidEmailCode(trimmedCode)) {
       throw const AuthException('请输入 6 位数字验证码');
     }
-    final expected = _issuedCodes[trimmedEmail] ?? previewVerificationCode;
-    if (trimmedCode != expected) {
+
+    final record = _issuedCodes[trimmedEmail];
+    if (record == null) {
+      throw const AuthException('请先获取邮箱验证码');
+    }
+    if (clock.nowUtcMs() > record.expiresAtMs) {
+      _issuedCodes.remove(trimmedEmail);
+      throw const AuthException('验证码已过期，请重新获取');
+    }
+    if (record.failedAttempts >= _maxVerifyAttempts) {
+      _issuedCodes.remove(trimmedEmail);
+      throw const AuthException('错误次数过多，请重新获取验证码');
+    }
+    if (!_constantTimeEquals(trimmedCode, record.code)) {
+      record.failedAttempts++;
       throw const AuthException('验证码不正确，请重新输入');
     }
+    // 单次消费，防止重放
+    _issuedCodes.remove(trimmedEmail);
   }
 
-  /// 邮箱 + 6 位验证码登录。
-  Future<void> loginWithCode({
+  @override
+  Future<AuthSession> loginWithCode({
     required String email,
     required String code,
   }) async {
@@ -60,27 +128,32 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     if (!AuthSession.isValidEmail(trimmedEmail)) {
       throw const AuthException('请输入正确的邮箱地址');
     }
-    _verifyCode(trimmedEmail, code);
+    _consumeVerifiedCode(trimmedEmail, code);
 
-    final prefs = ref.read(preferencesServiceProvider);
-    final existing = prefs.getAuthSession();
-    final userId = (existing.isSignedIn && existing.email == trimmedEmail)
-        ? existing.userId!
-        : ref.read(idGeneratorProvider).nextId();
-    final hasPassword = prefs.getAuthPasswordDigest() != null;
+    final cred = preferences.getEmailCredential(trimmedEmail);
+    final userId = (cred?['userId'] as String?) ?? idGenerator.nextId();
+    final tokenVersion = (cred?['tokenVersion'] as int?) ?? 1;
+    final existingHash = cred?['hash'] as String?;
+
+    await preferences.setEmailCredential(trimmedEmail, {
+      'userId': userId,
+      'tokenVersion': tokenVersion,
+      'salt': ?cred?['salt'],
+      'hash': ?existingHash,
+    });
 
     final next = AuthSession(
       userId: userId,
       email: trimmedEmail,
-      tokenVersion: existing.email == trimmedEmail ? existing.tokenVersion : 1,
-      hasPassword: hasPassword,
+      tokenVersion: tokenVersion,
+      hasPassword: existingHash != null && existingHash.isNotEmpty,
     );
-    await prefs.setAuthSession(next);
-    state = next;
+    await preferences.setAuthSession(next);
+    return next;
   }
 
-  /// 邮箱 + 密码登录。
-  Future<void> loginWithPassword({
+  @override
+  Future<AuthSession> loginWithPassword({
     required String email,
     required String password,
   }) async {
@@ -92,29 +165,40 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       throw const AuthException('密码需为 8~32 位，且同时包含字母与数字');
     }
 
-    final prefs = ref.read(preferencesServiceProvider);
-    final storedDigest = prefs.getAuthPasswordDigest();
-    final inputDigest = _hashPassword(trimmedEmail, password);
-    if (storedDigest != null &&
-        storedDigest.isNotEmpty &&
-        storedDigest != inputDigest) {
+    final cred = preferences.getEmailCredential(trimmedEmail);
+    final salt = cred?['salt'] as String?;
+    final storedHash = cred?['hash'] as String?;
+    if (cred == null ||
+        salt == null ||
+        salt.isEmpty ||
+        storedHash == null ||
+        storedHash.isEmpty) {
+      throw const AuthException('该邮箱尚未设置密码，请使用验证码登录或先注册');
+    }
+
+    final inputHash = _stretchPassword(
+      email: trimmedEmail,
+      password: password,
+      saltHex: salt,
+    );
+    if (!_constantTimeEquals(storedHash, inputHash)) {
       throw const AuthException('邮箱或密码不正确');
     }
 
-    final userId = ref.read(idGeneratorProvider).nextId();
-    await prefs.setAuthPasswordDigest(inputDigest);
+    final userId = (cred['userId'] as String?) ?? idGenerator.nextId();
+    final tokenVersion = (cred['tokenVersion'] as int?) ?? 1;
     final next = AuthSession(
       userId: userId,
       email: trimmedEmail,
-      tokenVersion: 1,
+      tokenVersion: tokenVersion,
       hasPassword: true,
     );
-    await prefs.setAuthSession(next);
-    state = next;
+    await preferences.setAuthSession(next);
+    return next;
   }
 
-  /// 邮箱注册并自动登录（需邮箱验证码 + 强密码）。
-  Future<void> register({
+  @override
+  Future<AuthSession> register({
     required String email,
     required String code,
     required String password,
@@ -123,26 +207,38 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     if (!AuthSession.isValidEmail(trimmedEmail)) {
       throw const AuthException('请输入正确的邮箱地址');
     }
-    _verifyCode(trimmedEmail, code);
     if (!AuthSession.isValidPassword(password)) {
       throw const AuthException('密码需为 8~32 位，且同时包含字母与数字');
     }
+    _consumeVerifiedCode(trimmedEmail, code);
 
-    final prefs = ref.read(preferencesServiceProvider);
-    final userId = ref.read(idGeneratorProvider).nextId();
-    await prefs.setAuthPasswordDigest(_hashPassword(trimmedEmail, password));
+    final existingCred = preferences.getEmailCredential(trimmedEmail);
+    final userId = (existingCred?['userId'] as String?) ?? idGenerator.nextId();
+    final salt = _generateSaltHex();
+    final hash = _stretchPassword(
+      email: trimmedEmail,
+      password: password,
+      saltHex: salt,
+    );
+
+    await preferences.setEmailCredential(trimmedEmail, {
+      'userId': userId,
+      'tokenVersion': 1,
+      'salt': salt,
+      'hash': hash,
+    });
     final next = AuthSession(
       userId: userId,
       email: trimmedEmail,
       tokenVersion: 1,
       hasPassword: true,
     );
-    await prefs.setAuthSession(next);
-    state = next;
+    await preferences.setAuthSession(next);
+    return next;
   }
 
-  /// 忘记密码 / 重置密码并登录（递增 `tokenVersion`，旧设备自动下线）。
-  Future<void> resetPassword({
+  @override
+  Future<AuthSession> resetPassword({
     required String email,
     required String code,
     required String newPassword,
@@ -152,7 +248,54 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     if (!AuthSession.isValidEmail(trimmedEmail)) {
       throw const AuthException('请输入正确的邮箱地址');
     }
-    _verifyCode(trimmedEmail, code);
+    if (!AuthSession.isValidPassword(newPassword)) {
+      throw const AuthException('新密码需为 8~32 位，且同时包含字母与数字');
+    }
+    if (newPassword != confirmPassword) {
+      throw const AuthException('两次输入的新密码不一致');
+    }
+    _consumeVerifiedCode(trimmedEmail, code);
+
+    final existingCred = preferences.getEmailCredential(trimmedEmail);
+    final userId = (existingCred?['userId'] as String?) ?? idGenerator.nextId();
+    final nextVersion = ((existingCred?['tokenVersion'] as int?) ?? 1) + 1;
+    final salt = _generateSaltHex();
+    final hash = _stretchPassword(
+      email: trimmedEmail,
+      password: newPassword,
+      saltHex: salt,
+    );
+
+    await preferences.setEmailCredential(trimmedEmail, {
+      'userId': userId,
+      'tokenVersion': nextVersion,
+      'salt': salt,
+      'hash': hash,
+    });
+    final next = AuthSession(
+      userId: userId,
+      email: trimmedEmail,
+      tokenVersion: nextVersion,
+      hasPassword: true,
+    );
+    await preferences.setAuthSession(next);
+    return next;
+  }
+
+  @override
+  Future<AuthSession> changePassword({
+    required bool byEmailCode,
+    String? currentPassword,
+    String? emailCode,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final session = currentSession;
+    if (!session.isSignedIn) {
+      throw const AuthException('请先登录账号');
+    }
+    final email = session.email!.trim().toLowerCase();
+
     if (!AuthSession.isValidPassword(newPassword)) {
       throw const AuthException('新密码需为 8~32 位，且同时包含字母与数字');
     }
@@ -160,22 +303,135 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       throw const AuthException('两次输入的新密码不一致');
     }
 
-    final prefs = ref.read(preferencesServiceProvider);
-    final userId = state.isSignedIn
-        ? state.userId!
-        : ref.read(idGeneratorProvider).nextId();
-    await prefs.setAuthPasswordDigest(_hashPassword(trimmedEmail, newPassword));
-    final next = AuthSession(
-      userId: userId,
-      email: trimmedEmail,
-      tokenVersion: state.tokenVersion + 1,
-      hasPassword: true,
+    final cred = preferences.getEmailCredential(email);
+    if (byEmailCode) {
+      _consumeVerifiedCode(email, emailCode ?? '');
+    } else {
+      final rawCurrent = currentPassword ?? '';
+      if (rawCurrent.isEmpty) {
+        throw const AuthException('请输入当前密码');
+      }
+      final salt = cred?['salt'] as String?;
+      final storedHash = cred?['hash'] as String?;
+      if (salt == null || storedHash == null || storedHash.isEmpty) {
+        throw const AuthException('当前账号尚未设置密码，请改用邮箱验证码设置');
+      }
+      final inputHash = _stretchPassword(
+        email: email,
+        password: rawCurrent,
+        saltHex: salt,
+      );
+      if (!_constantTimeEquals(storedHash, inputHash)) {
+        throw const AuthException('当前密码不正确');
+      }
+    }
+
+    final nextVersion = session.tokenVersion + 1;
+    final newSalt = _generateSaltHex();
+    final newHash = _stretchPassword(
+      email: email,
+      password: newPassword,
+      saltHex: newSalt,
     );
-    await prefs.setAuthSession(next);
-    state = next;
+    await preferences.setEmailCredential(email, {
+      'userId': session.userId!,
+      'tokenVersion': nextVersion,
+      'salt': newSalt,
+      'hash': newHash,
+    });
+    final next = session.copyWith(tokenVersion: nextVersion, hasPassword: true);
+    await preferences.setAuthSession(next);
+    return next;
   }
 
-  /// 已登录态修改密码（支持原密码验证或邮箱验证码验证，递增 `tokenVersion`）。
+  @override
+  Future<AuthSession> logoutOtherDevices() async {
+    final session = currentSession;
+    if (!session.isSignedIn) return AuthSession.guest;
+    final email = session.email!.trim().toLowerCase();
+    final nextVersion = session.tokenVersion + 1;
+    final cred = preferences.getEmailCredential(email);
+    if (cred != null) {
+      await preferences.setEmailCredential(email, {
+        ...cred,
+        'tokenVersion': nextVersion,
+      });
+    }
+    final next = session.copyWith(tokenVersion: nextVersion);
+    await preferences.setAuthSession(next);
+    return next;
+  }
+
+  @override
+  Future<AuthSession> logout() async {
+    await preferences.setAuthSession(AuthSession.guest);
+    return AuthSession.guest;
+  }
+
+  @override
+  Future<AuthSession> deleteAccount({required String code}) async {
+    final session = currentSession;
+    if (!session.isSignedIn) {
+      throw const AuthException('当前未登录账号');
+    }
+    final email = session.email!.trim().toLowerCase();
+    _consumeVerifiedCode(email, code);
+    await preferences.setEmailCredential(email, null);
+    await preferences.setAuthSession(AuthSession.guest);
+    _issuedCodes.remove(email);
+    return AuthSession.guest;
+  }
+}
+
+/// 邮箱账号认证状态管理器（统一委托给 [authGatewayProvider]，二期替换网关零 UI 改动）。
+class AuthSessionNotifier extends Notifier<AuthSession> {
+  AuthGateway get _gateway => ref.read(authGatewayProvider);
+
+  @override
+  AuthSession build() => ref.watch(authGatewayProvider).currentSession;
+
+  Future<String> sendEmailCode(String email) => _gateway.sendEmailCode(email);
+
+  Future<void> loginWithCode({
+    required String email,
+    required String code,
+  }) async {
+    state = await _gateway.loginWithCode(email: email, code: code);
+  }
+
+  Future<void> loginWithPassword({
+    required String email,
+    required String password,
+  }) async {
+    state = await _gateway.loginWithPassword(email: email, password: password);
+  }
+
+  Future<void> register({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    state = await _gateway.register(
+      email: email,
+      code: code,
+      password: password,
+    );
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    state = await _gateway.resetPassword(
+      email: email,
+      code: code,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
+  }
+
   Future<void> changePassword({
     required bool byEmailCode,
     String? currentPassword,
@@ -183,69 +439,24 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     required String newPassword,
     required String confirmPassword,
   }) async {
-    if (!state.isSignedIn) {
-      throw const AuthException('请先登录账号');
-    }
-    final email = state.email!;
-    final prefs = ref.read(preferencesServiceProvider);
-
-    if (byEmailCode) {
-      _verifyCode(email, emailCode ?? '');
-    } else {
-      final rawCurrent = currentPassword ?? '';
-      if (rawCurrent.isEmpty) {
-        throw const AuthException('请输入当前密码');
-      }
-      final stored = prefs.getAuthPasswordDigest();
-      if (stored != null &&
-          stored.isNotEmpty &&
-          stored != _hashPassword(email, rawCurrent)) {
-        throw const AuthException('当前密码不正确');
-      }
-    }
-
-    if (!AuthSession.isValidPassword(newPassword)) {
-      throw const AuthException('新密码需为 8~32 位，且同时包含字母与数字');
-    }
-    if (newPassword != confirmPassword) {
-      throw const AuthException('两次输入的新密码不一致');
-    }
-
-    await prefs.setAuthPasswordDigest(_hashPassword(email, newPassword));
-    final next = state.copyWith(
-      tokenVersion: state.tokenVersion + 1,
-      hasPassword: true,
+    state = await _gateway.changePassword(
+      byEmailCode: byEmailCode,
+      currentPassword: currentPassword,
+      emailCode: emailCode,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
     );
-    await prefs.setAuthSession(next);
-    state = next;
   }
 
-  /// 退出其他设备（递增 `tokenVersion`，旧设备令牌立即失效）。
   Future<void> logoutOtherDevices() async {
-    if (!state.isSignedIn) return;
-    final next = state.copyWith(tokenVersion: state.tokenVersion + 1);
-    await ref.read(preferencesServiceProvider).setAuthSession(next);
-    state = next;
+    state = await _gateway.logoutOtherDevices();
   }
 
-  /// 退出当前账号（保留全部本地账单，平滑切回游客态）。
   Future<void> logout() async {
-    await ref
-        .read(preferencesServiceProvider)
-        .setAuthSession(AuthSession.guest);
-    state = AuthSession.guest;
+    state = await _gateway.logout();
   }
 
-  /// 永久注销当前账号（校验 6 位邮箱验证码后清除账号会话与密码凭证，切回游客态）。
   Future<void> deleteAccount({required String code}) async {
-    if (!state.isSignedIn) {
-      throw const AuthException('当前未登录账号');
-    }
-    _verifyCode(state.email!, code);
-    final prefs = ref.read(preferencesServiceProvider);
-    await prefs.setAuthPasswordDigest(null);
-    await prefs.setAuthSession(AuthSession.guest);
-    _issuedCodes.remove(state.email!.toLowerCase());
-    state = AuthSession.guest;
+    state = await _gateway.deleteAccount(code: code);
   }
 }

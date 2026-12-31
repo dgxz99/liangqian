@@ -158,11 +158,12 @@ void main() {
     expect(find.text('¥40.00'), findsWidgets);
     expect(find.text('1 笔'), findsOneWidget);
 
-    // 3. 点击顶栏搜索按钮进入多条件本地搜索页
+    // 3. 点击顶栏搜索按钮进入多条件本地搜索页（等待 220ms 防抖生效）
     await tester.tap(find.bySemanticsLabel('搜索'));
     await tester.pumpAndSettle();
     expect(find.text('命中 1 笔'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '地铁');
+    await tester.pump(const Duration(milliseconds: 260));
     await tester.pumpAndSettle();
     expect(find.text('命中 1 笔'), findsOneWidget);
     expect(find.text('支 ¥40.00'), findsOneWidget);

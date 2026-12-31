@@ -799,9 +799,7 @@ abstract final class AppThemeBuilder {
           ? const Color(0x99232B3A)
           : const Color(0xA6FFFFFF),
       secondaryForeground: tokens.textPrimary,
-      muted: tokens.isDark
-          ? const Color(0x881C2230)
-          : const Color(0x88EAF1F4),
+      muted: tokens.isDark ? const Color(0x881C2230) : const Color(0x88EAF1F4),
       mutedForeground: tokens.textSecondary,
       destructive: tokens.dangerColor,
       destructiveForeground: Colors.white,

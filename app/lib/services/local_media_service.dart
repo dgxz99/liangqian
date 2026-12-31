@@ -166,47 +166,58 @@ class LocalMediaService {
     // 4. 写入 media_assets 表（upload_status = 'pending'）
     final nowMs = clock.nowUtcMs();
     final assetId = idGenerator.nextId();
-    await db.into(db.mediaAssets).insert(
-      MediaAssetsCompanion.insert(
-        id: assetId,
-        accountBookId: Value(accountBookId),
-        usageType: MediaUsageType.billAttachment.dbValue,
-        sha256: hash,
-        mimeType: mimeType,
-        sizeBytes: finalBytes.length,
-        width: Value(width),
-        height: Value(height),
-        localPath: Value(relativePath),
-        uploadStatus: Value(MediaUploadStatus.pending.dbValue),
-        createdAt: nowMs,
-      ),
-    );
+    await db
+        .into(db.mediaAssets)
+        .insert(
+          MediaAssetsCompanion.insert(
+            id: assetId,
+            accountBookId: Value(accountBookId),
+            usageType: MediaUsageType.billAttachment.dbValue,
+            sha256: hash,
+            mimeType: mimeType,
+            sizeBytes: finalBytes.length,
+            width: Value(width),
+            height: Value(height),
+            localPath: Value(relativePath),
+            uploadStatus: Value(MediaUploadStatus.pending.dbValue),
+            createdAt: nowMs,
+          ),
+        );
 
     return (db.select(
       db.mediaAssets,
     )..where((t) => t.id.equals(assetId))).getSingle();
   }
 
-  /// 按 `media_assets.localPath` 解析沙盒内的真实本地文件，不存在时返回 `null`。
+  /// 按 `media_assets.localPath` 解析沙盒内的真实本地文件，拦截路径穿越并在缺失时返回 `null`。
   Future<File?> resolveLocalFile(String? relativePath) async {
     if (relativePath == null || relativePath.isEmpty) return null;
+    if (p.isAbsolute(relativePath)) return null;
     final docDir = await _documentsDirProvider();
-    final file = File(p.join(docDir.path, relativePath));
+    final baseCanonical = p.canonicalize(docDir.path);
+    final resolvedCanonical = p.canonicalize(
+      p.join(baseCanonical, relativePath),
+    );
+    if (!p.isWithin(baseCanonical, resolvedCanonical)) {
+      return null;
+    }
+    final file = File(resolvedCanonical);
     return await file.exists() ? file : null;
   }
 
-  /// 尝试通过 Flutter 图像解码器读取宽高；在非图片测试字节下安全返回 `(null, null)`。
+  /// 零像素解码读取图片宽高（避免全图解压内存峰值），并在 `finally` 中释放原生缓冲区。
   Future<(int?, int?)> _tryReadDimensions(Uint8List bytes) async {
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
     try {
-      final codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
-      final w = frame.image.width;
-      final h = frame.image.height;
-      frame.image.dispose();
-      codec.dispose();
-      return (w, h);
+      buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      return (descriptor.width, descriptor.height);
     } catch (_) {
       return (null, null);
+    } finally {
+      descriptor?.dispose();
+      buffer?.dispose();
     }
   }
 }

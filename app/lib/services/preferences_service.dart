@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/auth_models.dart';
@@ -20,7 +23,7 @@ class PreferencesService {
   static const _kAuthUserId = 'lq_auth_user_id';
   static const _kAuthEmail = 'lq_auth_email';
   static const _kAuthTokenVersion = 'lq_auth_token_version';
-  static const _kAuthPasswordDigest = 'lq_auth_password_digest';
+  static const _kAuthCredPrefix = 'lq_auth_cred_';
 
   final SharedPreferences _prefs;
 
@@ -90,12 +93,13 @@ class PreferencesService {
     if (userId == null || userId.isEmpty || email == null || email.isEmpty) {
       return AuthSession.guest;
     }
-    final digest = _prefs.getString(_kAuthPasswordDigest);
+    final cred = getEmailCredential(email);
+    final hash = cred?['hash'] as String?;
     return AuthSession(
       userId: userId,
       email: email,
       tokenVersion: _prefs.getInt(_kAuthTokenVersion) ?? 1,
-      hasPassword: digest != null && digest.isNotEmpty,
+      hasPassword: hash != null && hash.isNotEmpty,
     );
   }
 
@@ -112,15 +116,37 @@ class PreferencesService {
     await _prefs.setInt(_kAuthTokenVersion, session.tokenVersion);
   }
 
-  /// 读取本地保存的密码摘要（供离线阶段校验原密码与密码登录）。
-  String? getAuthPasswordDigest() => _prefs.getString(_kAuthPasswordDigest);
+  String _credKey(String email) {
+    final normalized = email.trim().toLowerCase();
+    final keyHash = sha256.convert(utf8.encode(normalized)).toString();
+    return '$_kAuthCredPrefix$keyHash';
+  }
 
-  /// 保存或清除本地密码摘要。
-  Future<void> setAuthPasswordDigest(String? digest) async {
-    if (digest == null || digest.isEmpty) {
-      await _prefs.remove(_kAuthPasswordDigest);
+  /// 按邮箱隔离读取本地持久化账号凭证（含随机盐与拉伸摘要，杜绝多账号串扰）。
+  Map<String, Object?>? getEmailCredential(String email) {
+    final raw = _prefs.getString(_credKey(email));
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return decoded.cast<String, Object?>();
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  /// 按邮箱隔离保存或删除本地账号凭证。
+  Future<void> setEmailCredential(
+    String email,
+    Map<String, Object?>? credential,
+  ) async {
+    final key = _credKey(email);
+    if (credential == null) {
+      await _prefs.remove(key);
     } else {
-      await _prefs.setString(_kAuthPasswordDigest, digest);
+      await _prefs.setString(key, jsonEncode(credential));
     }
   }
 }

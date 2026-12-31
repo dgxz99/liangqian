@@ -157,5 +157,85 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
 
     expect(container.read(authSessionProvider).isSignedIn, isFalse);
+    expect(container.read(authGatewayProvider).isSignedIn, isFalse);
+  });
+
+  test('LocalPreviewAuthGateway 严格隔离多账号凭证、拒绝未签发/重放验证码与未设密绕过', () async {
+    final container = await _createAuthTestContainer();
+    addTearDown(container.dispose);
+
+    final auth = container.read(authSessionProvider.notifier);
+    final gateway = container.read(authGatewayProvider);
+
+    // 1. 未发送验证码前，硬编码 123456 必须被拒绝
+    await expectLater(
+      () => auth.loginWithCode(email: 'a@example.com', code: '123456'),
+      throwsA(isA<AuthException>()),
+    );
+
+    // 2. 签发验证码并登录成功后，同一验证码不可重放
+    final codeA = await auth.sendEmailCode('a@example.com');
+    await auth.loginWithCode(email: 'a@example.com', code: codeA);
+    expect(gateway.isSignedIn, isTrue);
+    expect(container.read(authSessionProvider).hasPassword, isFalse);
+
+    // 未设密账号不可用任意原密码绕过修改密码
+    await expectLater(
+      () => auth.changePassword(
+        byEmailCode: false,
+        currentPassword: 'anything123',
+        newPassword: 'NewPassword1',
+        confirmPassword: 'NewPassword1',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+
+    await auth.logout();
+    expect(gateway.isSignedIn, isFalse);
+    await expectLater(
+      () => auth.loginWithCode(email: 'a@example.com', code: codeA),
+      throwsA(isA<AuthException>()),
+    );
+
+    // 3. 账号 A 注册设密后退出；账号 B 未设密不可密码登录，账号 A 输错密码拒绝、输对放行
+    final regCodeA = await auth.sendEmailCode('a@example.com');
+    await auth.register(
+      email: 'a@example.com',
+      code: regCodeA,
+      password: 'PasswordA1',
+    );
+    await auth.logout();
+
+    await expectLater(
+      () => auth.loginWithPassword(
+        email: 'b@example.com',
+        password: 'PasswordB1',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+    await expectLater(
+      () => auth.loginWithPassword(
+        email: 'a@example.com',
+        password: 'WrongPass1',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+    await auth.loginWithPassword(
+      email: 'a@example.com',
+      password: 'PasswordA1',
+    );
+    expect(container.read(authSessionProvider).email, 'a@example.com');
+    expect(gateway.isSignedIn, isTrue);
+
+    // 4. 重置密码递增 tokenVersion
+    final beforeVer = container.read(authSessionProvider).tokenVersion;
+    final resetCode = await auth.sendEmailCode('a@example.com');
+    await auth.resetPassword(
+      email: 'a@example.com',
+      code: resetCode,
+      newPassword: 'ResetPass2',
+      confirmPassword: 'ResetPass2',
+    );
+    expect(container.read(authSessionProvider).tokenVersion, beforeVer + 1);
   });
 }

@@ -796,6 +796,7 @@ class _CreateOrEditBookSheetBodyState
   // 表单校验克制：仅提交时或用户输入过又主动清空时触发提示
   bool _hasTypedName = false;
   String? _errorText;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -911,41 +912,48 @@ class _CreateOrEditBookSheetBodyState
   }
 
   Future<void> _submit(List<AccountBookRow> existingBooks) async {
+    if (_submitting) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       setState(() => _errorText = '请输入账本名称');
       return;
     }
-    final repo = ref.read(bookRepositoryProvider);
-    final duplicate = await repo.hasDuplicateName(
-      name,
-      excludeId: widget.editingBook?.id,
-    );
-    if (duplicate) {
-      setState(() => _errorText = '已存在同名账本');
-      return;
-    }
+    setState(() => _submitting = true);
+    try {
+      final repo = ref.read(bookRepositoryProvider);
+      final duplicate = await repo.hasDuplicateName(
+        name,
+        excludeId: widget.editingBook?.id,
+      );
+      if (!mounted) return;
+      if (duplicate) {
+        setState(() => _errorText = '已存在同名账本');
+        return;
+      }
 
-    if (widget.editingBook != null) {
-      await repo.updateBook(
-        bookId: widget.editingBook!.id,
-        name: name,
-        bookType: _bookType,
-        coverAssetId: _effectiveCoverAssetId,
-        updateCover: _coverModified,
-      );
-    } else {
-      final created = await repo.createBook(
-        name: name,
-        initMode: _initMode,
-        bookType: _bookType,
-        coverAssetId: _effectiveCoverAssetId,
-        templateId: _selectedTemplateId,
-        sourceBookId: _sourceBookId ?? existingBooks.firstOrNull?.id,
-      );
-      await ref.read(activeBookIdProvider.notifier).selectBook(created.id);
+      if (widget.editingBook != null) {
+        await repo.updateBook(
+          bookId: widget.editingBook!.id,
+          name: name,
+          bookType: _bookType,
+          coverAssetId: _effectiveCoverAssetId,
+          updateCover: _coverModified,
+        );
+      } else {
+        final created = await repo.createBook(
+          name: name,
+          initMode: _initMode,
+          bookType: _bookType,
+          coverAssetId: _effectiveCoverAssetId,
+          templateId: _selectedTemplateId,
+          sourceBookId: _sourceBookId ?? existingBooks.firstOrNull?.id,
+        );
+        await ref.read(activeBookIdProvider.notifier).selectBook(created.id);
+      }
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
-    if (mounted) Navigator.of(context).pop();
   }
 
   @override

@@ -22,9 +22,9 @@ abstract final class MoneyFormatter {
     final fenStr = fen.toString().padLeft(2, '0');
     final number = '$yuanStr.$fenStr';
 
-    // 3. 拼装符号与币种前缀
+    // 3. 拼装符号与币种前缀（0 分不附加负号）
     final prefix = StringBuffer();
-    if (isNegative || signedExpense) {
+    if (isNegative || (signedExpense && cents != 0)) {
       prefix.write('-');
     } else if (showSign && cents > 0) {
       prefix.write('+');
@@ -35,10 +35,13 @@ abstract final class MoneyFormatter {
     return '$prefix$number';
   }
 
+  /// 支持的最大金额（整数元上界，远低于 64 位整数分溢出边界 `9.22e16`）。
+  static const int _maxSafeYuan = 999999999999;
+
   /// 将“元”字符串（如 `"32.5"`、`"¥1,200.05"`）纯字符串解析为整数分。
   ///
   /// 若小数位超过 2 位（常见于第三方账单导出），对第 3 位做四舍五入；
-  /// 解析失败返回 `null`。
+  /// 解析失败或超出安全整数范围返回 `null`。
   static int? parseYuanToCents(String raw) {
     // 1. 清洗常见货币符号、千分位逗号与空白
     final cleaned = raw
@@ -60,31 +63,36 @@ abstract final class MoneyFormatter {
     }
     if (body.isEmpty) return null;
 
-    // 3. 拆分整数部分与小数部分，严格校验纯数字
+    // 3. 拆分整数部分与小数部分，严格校验纯数字并拒绝孤立 `.`
     final parts = body.split('.');
     if (parts.length > 2) return null;
 
-    final intPartStr = parts[0].isEmpty ? '0' : parts[0];
-    if (!RegExp(r'^\d+$').hasMatch(intPartStr)) return null;
-
+    final rawIntPart = parts[0];
     var fracPartStr = parts.length == 2 ? parts[1] : '';
+    if (rawIntPart.isEmpty && fracPartStr.isEmpty) return null;
+
+    final intPartStr = rawIntPart.isEmpty ? '0' : rawIntPart;
+    if (!RegExp(r'^\d+$').hasMatch(intPartStr)) return null;
     if (fracPartStr.isNotEmpty && !RegExp(r'^\d+$').hasMatch(fracPartStr)) {
       return null;
     }
 
+    final yuan = int.tryParse(intPartStr);
+    if (yuan == null || yuan > _maxSafeYuan) return null;
+
     // 4. 小数位超过 2 位时按第 3 位四舍五入转整数分
     if (fracPartStr.length > 2) {
-      final thirdDigit = int.parse(fracPartStr[2]);
-      fracPartStr = fracPartStr.substring(0, 2);
-      final base = int.parse(intPartStr) * 100 + int.parse(fracPartStr);
+      final thirdDigit = int.tryParse(fracPartStr[2]);
+      final fen = int.tryParse(fracPartStr.substring(0, 2));
+      if (thirdDigit == null || fen == null) return null;
+      final base = yuan * 100 + fen;
       return sign * (thirdDigit >= 5 ? base + 1 : base);
     }
 
     // 5. 不足 2 位右补零后合并计算总分数
     final paddedFrac = fracPartStr.padRight(2, '0');
-    final yuan = int.tryParse(intPartStr);
     final fen = int.tryParse(paddedFrac);
-    if (yuan == null || fen == null) return null;
+    if (fen == null) return null;
     return sign * (yuan * 100 + fen);
   }
 

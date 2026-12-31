@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -244,23 +245,25 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
         fileName: fileName,
         bytes: bytes,
       );
-      if (savedPath != null && savedPath.isNotEmpty) {
-        return savedPath;
+      // 用户取消系统保存对话框时直接返回 null，绝不静默落盘并伪报成功
+      if (savedPath == null || savedPath.isEmpty) {
+        return null;
       }
-    } catch (_) {
-      // 回退到应用文档导出目录
+      return savedPath;
+    } on UnsupportedError {
+      // 仅在平台不支持 saveFile 对话框时回退到应用文档导出目录
+      final docs = await getApplicationDocumentsDirectory();
+      final exportDir = Directory(p.join(docs.path, 'exports'));
+      if (!await exportDir.exists()) {
+        await exportDir.create(recursive: true);
+      }
+      final target = File(p.join(exportDir.path, fileName));
+      await target.writeAsBytes(bytes, flush: true);
+      return target.path;
     }
-    final docs = await getApplicationDocumentsDirectory();
-    final exportDir = Directory(p.join(docs.path, 'exports'));
-    if (!await exportDir.exists()) {
-      await exportDir.create(recursive: true);
-    }
-    final target = File(p.join(exportDir.path, fileName));
-    await target.writeAsBytes(bytes, flush: true);
-    return target.path;
   }
 
-  /// 阶段一：选取 `.xlsx` / `.csv` 文件、解析并构建分类/支付方式映射预览草稿。
+  /// 阶段一：选取 `.xlsx` / `.csv` 文件、在后台 Isolate 解析并构建映射预览草稿。
   Future<void> _pickAndPreview(String bookId) async {
     if (_parsing) return;
     setState(() => _parsing = true);
@@ -269,11 +272,19 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
           await (widget.onPickImportFile ?? _defaultPickImportFile)();
       if (picked == null || !mounted) return;
 
-      final adapter = BillImportAdapters.forSource(_selectedSource);
-      final parsed = adapter.parseBytes(
-        picked.bytes,
-        fileName: picked.fileName,
-      );
+      final source = _selectedSource;
+      final fileBytes = picked.bytes;
+      final fileName = picked.fileName;
+      // 大于 64KB 的文件移交后台 Isolate 解析避免掉帧，小文件直接同步解析零额外调度开销
+      final parsed = fileBytes.length > 64 * 1024
+          ? await Isolate.run(() {
+              final adapter = BillImportAdapters.forSource(source);
+              return adapter.parseBytes(fileBytes, fileName: fileName);
+            })
+          : BillImportAdapters.forSource(
+              source,
+            ).parseBytes(fileBytes, fileName: fileName);
+      if (!mounted) return;
       if (!parsed.isValid) {
         showGlassToast(
           context,
@@ -287,8 +298,8 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
           .read(importRepositoryProvider)
           .buildPreview(
             accountBookId: bookId,
-            source: _selectedSource,
-            fileName: picked.fileName,
+            source: source,
+            fileName: fileName,
             records: parsed.records,
             skippedParseRows: parsed.skippedRows,
           );
@@ -300,6 +311,14 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
           draft.paymentMethodMappings,
         );
       });
+    } catch (e) {
+      if (mounted) {
+        showGlassToast(
+          context,
+          message: '读取或解析文件失败：$e',
+          icon: FLucideIcons.alertCircle,
+        );
+      }
     } finally {
       if (mounted) setState(() => _parsing = false);
     }
@@ -334,12 +353,20 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ImportHistoryPage()),
       );
+    } catch (e) {
+      if (mounted) {
+        showGlassToast(
+          context,
+          message: '导入失败，已自动回滚：$e',
+          icon: FLucideIcons.alertCircle,
+        );
+      }
     } finally {
       if (mounted) setState(() => _committing = false);
     }
   }
 
-  /// 执行导出账单文件（`.xlsx` / `.csv`）。
+  /// 执行导出账单文件（`.xlsx` / `.csv`），编解码放至后台 Isolate 避免大账本阻塞 UI。
   Future<void> _handleExport({
     required String bookName,
     required List<BillListItem> items,
@@ -372,9 +399,17 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
         scopeLabel: scopeLabel,
         format: _exportFormat,
       );
-      final bytes = _exportFormat == ExportFileFormat.xlsx
-          ? exportService.encodeXlsx(items)
-          : exportService.encodeCsv(items);
+      final format = _exportFormat;
+      final bytes = items.length > 200
+          ? await Isolate.run(() {
+              return format == ExportFileFormat.xlsx
+                  ? exportService.encodeXlsx(items)
+                  : exportService.encodeCsv(items);
+            })
+          : (format == ExportFileFormat.xlsx
+                ? exportService.encodeXlsx(items)
+                : exportService.encodeCsv(items));
+      if (!mounted) return;
 
       final saved = await (widget.onSaveExportFile ?? _defaultSaveExportFile)(
         fileName: fileName,
@@ -386,6 +421,14 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
         message: '已导出 ${items.length} 笔：$fileName',
         icon: FLucideIcons.checkCircle2,
       );
+    } catch (e) {
+      if (mounted) {
+        showGlassToast(
+          context,
+          message: '导出失败：$e',
+          icon: FLucideIcons.alertCircle,
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -910,7 +953,7 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
                   .valueOrNull ??
               const <PaymentMethodRow>[]);
 
-    final allBillsAsync = bookId.isEmpty
+    final allBillsAsync = (bookId.isEmpty || _tab != _IoTab.exportTab)
         ? const AsyncValue<SearchResultSummary>.data(
             SearchResultSummary(
               items: [],

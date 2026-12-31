@@ -107,30 +107,32 @@ class BudgetRepository {
         );
       } else {
         entityId = idGenerator.nextId();
-        await db.into(db.budgets).insert(
-          BudgetsCompanion.insert(
-            id: entityId,
-            accountBookId: accountBookId,
-            budgetScopeKey: scopeKey,
-            amountCents: amountCents,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        await db
+            .into(db.budgets)
+            .insert(
+              BudgetsCompanion.insert(
+                id: entityId,
+                accountBookId: accountBookId,
+                budgetScopeKey: scopeKey,
+                amountCents: amountCents,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
       }
-    });
 
-    await outboxWriter.recordIfCloud(
-      accountBookId: accountBookId,
-      entityType: 'budget',
-      entityId: entityId,
-      opType: SyncOpType.upsert,
-      payload: {
-        'id': entityId,
-        'budget_scope_key': scopeKey,
-        'amount_cents': amountCents,
-      },
-    );
+      await outboxWriter.recordIfCloud(
+        accountBookId: accountBookId,
+        entityType: 'budget',
+        entityId: entityId,
+        opType: SyncOpType.upsert,
+        payload: {
+          'id': entityId,
+          'budget_scope_key': scopeKey,
+          'amount_cents': amountCents,
+        },
+      );
+    });
   }
 
   /// 清除指定作用域的预算（写入软删除墓碑）。
@@ -138,31 +140,35 @@ class BudgetRepository {
     required String accountBookId,
     required String scopeKey,
   }) async {
-    final existing =
-        await (db.select(db.budgets)..where(
-              (t) =>
-                  t.accountBookId.equals(accountBookId) &
-                  t.budgetScopeKey.equals(scopeKey) &
-                  t.deletedAt.isNull(),
-            ))
-            .getSingleOrNull();
-    if (existing == null) return;
+    await db.transaction(() async {
+      final existing =
+          await (db.select(db.budgets)..where(
+                (t) =>
+                    t.accountBookId.equals(accountBookId) &
+                    t.budgetScopeKey.equals(scopeKey) &
+                    t.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (existing == null) return;
 
-    final now = clock.nowUtcMs();
-    await (db.update(db.budgets)..where((t) => t.id.equals(existing.id))).write(
-      BudgetsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-    );
+      final now = clock.nowUtcMs();
+      await (db.update(
+        db.budgets,
+      )..where((t) => t.id.equals(existing.id))).write(
+        BudgetsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
 
-    await outboxWriter.recordIfCloud(
-      accountBookId: accountBookId,
-      entityType: 'budget',
-      entityId: existing.id,
-      opType: SyncOpType.delete,
-      payload: {
-        'id': existing.id,
-        'budget_scope_key': scopeKey,
-        'deleted_at': now,
-      },
-    );
+      await outboxWriter.recordIfCloud(
+        accountBookId: accountBookId,
+        entityType: 'budget',
+        entityId: existing.id,
+        opType: SyncOpType.delete,
+        payload: {
+          'id': existing.id,
+          'budget_scope_key': scopeKey,
+          'deleted_at': now,
+        },
+      );
+    });
   }
 }

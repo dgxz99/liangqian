@@ -389,6 +389,7 @@ class _CategoryEditorSheetBodyState
   late String _selectedIcon;
   late CategoryColorKey _selectedColor;
   String? _errorText;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -531,42 +532,50 @@ class _CategoryEditorSheetBodyState
           ),
           const SizedBox(height: 18),
           FButton(
-            onPress: () async {
-              final name = _nameCtrl.text.trim();
-              if (name.isEmpty) {
-                setState(() => _errorText = '请输入分类名称');
-                return;
-              }
-              final repo = ref.read(categoryRepositoryProvider);
-              final duplicated = await repo.hasDuplicateName(
-                accountBookId: widget.bookId,
-                type: widget.type,
-                name: name,
-                excludeId: editing?.id,
-              );
-              if (duplicated) {
-                setState(() => _errorText = '当前账本已存在同名分类');
-                return;
-              }
+            onPress: _submitting
+                ? null
+                : () async {
+                    final name = _nameCtrl.text.trim();
+                    if (name.isEmpty) {
+                      setState(() => _errorText = '请输入分类名称');
+                      return;
+                    }
+                    setState(() => _submitting = true);
+                    try {
+                      final repo = ref.read(categoryRepositoryProvider);
+                      final duplicated = await repo.hasDuplicateName(
+                        accountBookId: widget.bookId,
+                        type: widget.type,
+                        name: name,
+                        excludeId: editing?.id,
+                      );
+                      if (!mounted) return;
+                      if (duplicated) {
+                        setState(() => _errorText = '当前账本已存在同名分类');
+                        return;
+                      }
 
-              if (editing == null) {
-                await repo.createCategory(
-                  accountBookId: widget.bookId,
-                  transactionType: widget.type,
-                  name: name,
-                  iconKey: _selectedIcon,
-                  colorKey: _selectedColor,
-                );
-              } else {
-                await repo.updateCategory(
-                  categoryId: editing.id,
-                  name: name,
-                  iconKey: _selectedIcon,
-                  colorKey: _selectedColor,
-                );
-              }
-              if (context.mounted) Navigator.of(context).pop();
-            },
+                      if (editing == null) {
+                        await repo.createCategory(
+                          accountBookId: widget.bookId,
+                          transactionType: widget.type,
+                          name: name,
+                          iconKey: _selectedIcon,
+                          colorKey: _selectedColor,
+                        );
+                      } else {
+                        await repo.updateCategory(
+                          categoryId: editing.id,
+                          name: name,
+                          iconKey: _selectedIcon,
+                          colorKey: _selectedColor,
+                        );
+                      }
+                      if (context.mounted) Navigator.of(context).pop();
+                    } finally {
+                      if (mounted) setState(() => _submitting = false);
+                    }
+                  },
             child: Text(editing == null ? '添加' : '保存'),
           ),
         ],

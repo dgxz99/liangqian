@@ -31,6 +31,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
   bool _obscureNew = true;
   bool _obscureConfirm = true;
   bool _submitting = false;
+  bool _sendingCode = false;
   String? _errorText;
   int _cooldownSec = 0;
   Timer? _cooldownTimer;
@@ -52,8 +53,11 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
   }
 
   Future<void> _sendCode() async {
-    if (_cooldownSec > 0) return;
-    setState(() => _errorText = null);
+    if (_cooldownSec > 0 || _sendingCode) return;
+    setState(() {
+      _sendingCode = true;
+      _errorText = null;
+    });
     try {
       final code = await ref
           .read(authSessionProvider.notifier)
@@ -79,7 +83,9 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
         icon: FLucideIcons.mailCheck,
       );
     } on AuthException catch (e) {
-      setState(() => _errorText = e.message);
+      if (mounted) setState(() => _errorText = e.message);
+    } finally {
+      if (mounted) setState(() => _sendingCode = false);
     }
   }
 

@@ -7,7 +7,6 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
-import '../theme/icon_catalog.dart';
 
 /// iOS Glassic 氛围微光画布背景（3 段式对角渐变 + 3 处柔和 Ambient Mesh Glows）。
 ///
@@ -365,6 +364,7 @@ void _dismissActiveToast() {
   _activeToastEntry = null;
   if (entry != null && entry.mounted) {
     entry.remove();
+    entry.dispose();
   }
 }
 
@@ -650,51 +650,6 @@ class BrandLogoView extends StatelessWidget {
         ? 'assets/logo/logo-mark.svg'
         : (isDark ? 'assets/logo/logo-dark.svg' : 'assets/logo/logo-light.svg');
     return SvgPicture.asset(assetPath, width: size, height: size);
-  }
-}
-
-/// 账本封面首字渐变徽标。
-class BookCoverBadge extends StatelessWidget {
-  const BookCoverBadge({
-    super.key,
-    required this.name,
-    required this.colorIndex,
-    this.size = 24,
-  });
-
-  final String name;
-  final int colorIndex;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final trimmed = name.trim();
-    final abbr = trimmed.isEmpty
-        ? '账'
-        : String.fromCharCode(trimmed.runes.first);
-    final colors = IconCatalog.bookGradient(colorIndex);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
-        borderRadius: BorderRadius.circular(size * 0.32),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        abbr,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size * 0.5,
-          fontWeight: FontWeight.w700,
-          height: 1.0,
-        ),
-      ),
-    );
   }
 }
 

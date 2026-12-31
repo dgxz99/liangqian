@@ -36,6 +36,7 @@ class _AuthLoginPageState extends ConsumerState<AuthLoginPage> {
   final _codeCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
+  bool _sendingCode = false;
   int _cooldownSec = 0;
   Timer? _cooldownTimer;
 
@@ -49,8 +50,11 @@ class _AuthLoginPageState extends ConsumerState<AuthLoginPage> {
   }
 
   Future<void> _sendCode() async {
-    if (_cooldownSec > 0) return;
-    setState(() => _errorText = null);
+    if (_cooldownSec > 0 || _sendingCode) return;
+    setState(() {
+      _sendingCode = true;
+      _errorText = null;
+    });
     try {
       final code = await ref
           .read(authSessionProvider.notifier)
@@ -63,7 +67,9 @@ class _AuthLoginPageState extends ConsumerState<AuthLoginPage> {
         icon: FLucideIcons.mailCheck,
       );
     } on AuthException catch (e) {
-      setState(() => _errorText = e.message);
+      if (mounted) setState(() => _errorText = e.message);
+    } finally {
+      if (mounted) setState(() => _sendingCode = false);
     }
   }
 

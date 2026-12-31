@@ -171,27 +171,52 @@ class AnalyticsSearchRepository {
         ? DateTimeBoundary.monthRangeUtcMs(year, month)
         : DateTimeBoundary.yearRangeUtcMs(year);
 
-    final query = db.select(db.bills)
-      ..where((t) {
-        final base =
-            t.accountBookId.equals(accountBookId) &
-            t.deletedAt.isNull() &
-            t.transactionType.equals(type.dbValue) &
-            t.occurredAt.isBiggerOrEqualValue(range.startUtcMs) &
-            t.occurredAt.isSmallerThanValue(range.endUtcMs);
-        if (categoryId == null) {
-          return base & t.categoryId.isNull();
-        }
-        return base & t.categoryId.equals(categoryId);
-      })
-      ..orderBy([
-        (t) => OrderingTerm.desc(t.occurredAt),
-        (t) => OrderingTerm.desc(t.id),
-      ]);
-
-    return query.watch().asyncMap(
-      (bills) => _hydrateBillItems(accountBookId: accountBookId, bills: bills),
+    final trigger = db.customSelect(
+      '''
+      SELECT 1
+      FROM bills
+      WHERE account_book_id = ?
+        AND deleted_at IS NULL
+        AND transaction_type = ?
+        AND occurred_at >= ?
+        AND occurred_at < ?
+      LIMIT 1
+      ''',
+      variables: [
+        Variable.withString(accountBookId),
+        Variable.withString(type.dbValue),
+        Variable.withInt(range.startUtcMs),
+        Variable.withInt(range.endUtcMs),
+      ],
+      readsFrom: {
+        db.bills,
+        db.categories,
+        db.paymentMethods,
+        db.billAttachments,
+      },
     );
+
+    return trigger.watch().asyncMap((_) async {
+      final query = db.select(db.bills)
+        ..where((t) {
+          final base =
+              t.accountBookId.equals(accountBookId) &
+              t.deletedAt.isNull() &
+              t.transactionType.equals(type.dbValue) &
+              t.occurredAt.isBiggerOrEqualValue(range.startUtcMs) &
+              t.occurredAt.isSmallerThanValue(range.endUtcMs);
+          if (categoryId == null) {
+            return base & t.categoryId.isNull();
+          }
+          return base & t.categoryId.equals(categoryId);
+        })
+        ..orderBy([
+          (t) => OrderingTerm.desc(t.occurredAt),
+          (t) => OrderingTerm.desc(t.id),
+        ]);
+      final bills = await query.get();
+      return _hydrateBillItems(accountBookId: accountBookId, bills: bills);
+    });
   }
 
   /// 响应式监听当前账本的多条件全文实时搜索（匹配备注、商户、分类名、支付方式名）与实时汇总。
@@ -289,19 +314,23 @@ class AnalyticsSearchRepository {
     )..where((t) => t.accountBookId.equals(accountBookId))).get();
     final pmMap = {for (final p in methods) p.id: p};
 
-    final billIds = bills.map((b) => b.id).toList();
-    final attachRows =
-        await (db.select(db.billAttachments)..where(
-              (t) =>
-                  t.accountBookId.equals(accountBookId) &
-                  t.billId.isIn(billIds) &
-                  t.deletedAt.isNull(),
-            ))
-            .get();
-    final attachCounts = <String, int>{};
-    for (final row in attachRows) {
-      attachCounts[row.billId] = (attachCounts[row.billId] ?? 0) + 1;
-    }
+    // 直接按账本在 SQLite 侧 GROUP BY 聚合附件数，规避 `IN (...)` 变量超限（>999 笔账单崩溃）
+    final attachCountRows = await db
+        .customSelect(
+          '''
+          SELECT bill_id, COUNT(1) AS cnt
+          FROM bill_attachments
+          WHERE account_book_id = ?
+            AND deleted_at IS NULL
+          GROUP BY bill_id
+          ''',
+          variables: [Variable.withString(accountBookId)],
+        )
+        .get();
+    final attachCounts = <String, int>{
+      for (final row in attachCountRows)
+        row.read<String>('bill_id'): row.read<int>('cnt'),
+    };
 
     return bills
         .map(

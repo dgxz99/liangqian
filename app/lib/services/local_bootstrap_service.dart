@@ -63,18 +63,20 @@ class LocalBootstrapService {
     final bookId = idGenerator.nextId();
 
     // 1. 插入默认纯本地个人账本
-    await db.into(db.accountBooks).insert(
-      AccountBooksCompanion.insert(
-        id: bookId,
-        name: template.name,
-        description: Value(template.description),
-        type: Value(BookType.personal.dbValue),
-        sortOrder: const Value(0),
-        createdAt: now,
-        updatedAt: now,
-        syncScope: Value(SyncScope.localOnly.dbValue),
-      ),
-    );
+    await db
+        .into(db.accountBooks)
+        .insert(
+          AccountBooksCompanion.insert(
+            id: bookId,
+            name: template.name,
+            description: Value(template.description),
+            type: Value(BookType.personal.dbValue),
+            sortOrder: const Value(0),
+            createdAt: now,
+            updatedAt: now,
+            syncScope: Value(SyncScope.localOnly.dbValue),
+          ),
+        );
 
     // 2. 分别按支出与收入递增 sortOrder 写入单层扁平分类
     var expenseOrder = 0;
@@ -83,35 +85,39 @@ class LocalBootstrapService {
       final order = cat.transactionType == TransactionType.expense
           ? expenseOrder++
           : incomeOrder++;
-      await db.into(db.categories).insert(
-        CategoriesCompanion.insert(
-          id: idGenerator.nextId(),
-          accountBookId: bookId,
-          transactionType: cat.transactionType.dbValue,
-          name: cat.name,
-          iconKey: cat.iconKey,
-          colorKey: Value(cat.colorKey.key),
-          sortOrder: Value(order),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await db
+          .into(db.categories)
+          .insert(
+            CategoriesCompanion.insert(
+              id: idGenerator.nextId(),
+              accountBookId: bookId,
+              transactionType: cat.transactionType.dbValue,
+              name: cat.name,
+              iconKey: cat.iconKey,
+              colorKey: Value(cat.colorKey.key),
+              sortOrder: Value(order),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
     }
 
     // 3. 写入默认轻量支付方式列表
     for (var i = 0; i < template.paymentMethods.length; i++) {
       final pm = template.paymentMethods[i];
-      await db.into(db.paymentMethods).insert(
-        PaymentMethodsCompanion.insert(
-          id: idGenerator.nextId(),
-          accountBookId: bookId,
-          name: pm.name,
-          iconKey: pm.iconKey,
-          sortOrder: Value(i),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await db
+          .into(db.paymentMethods)
+          .insert(
+            PaymentMethodsCompanion.insert(
+              id: idGenerator.nextId(),
+              accountBookId: bookId,
+              name: pm.name,
+              iconKey: pm.iconKey,
+              sortOrder: Value(i),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
     }
 
     return bookId;

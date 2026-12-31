@@ -216,22 +216,31 @@ class BillRepository {
         );
   }
 
-  /// 响应式监听单笔账单的详情与完整图片画廊附件列表。
+  /// 响应式监听单笔账单的详情与完整图片画廊附件列表（联动分类/支付方式/附件变更）。
   Stream<BillDetailData?> watchBillDetail(String billId) {
-    final query = db.select(db.bills)
-      ..where((t) => t.id.equals(billId) & t.deletedAt.isNull());
-    return query.watchSingleOrNull().asyncMap((bill) async {
-      if (bill == null) return null;
-      return getBillDetail(bill.id);
+    final trigger = db.customSelect(
+      'SELECT id FROM bills WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+      variables: [Variable.withString(billId)],
+      readsFrom: {
+        db.bills,
+        db.categories,
+        db.paymentMethods,
+        db.billAttachments,
+        db.mediaAssets,
+      },
+    );
+    return trigger.watch().asyncMap((rows) async {
+      if (rows.isEmpty) return null;
+      return getBillDetail(billId);
     });
   }
 
   /// 一次性查询单笔账单完整详情（含分类、支付方式与排序图片附件）。
   Future<BillDetailData?> getBillDetail(String billId) async {
-    final bill = await (db.select(
-      db.bills,
-    )..where((t) => t.id.equals(billId) & t.deletedAt.isNull()))
-        .getSingleOrNull();
+    final bill =
+        await (db.select(db.bills)
+              ..where((t) => t.id.equals(billId) & t.deletedAt.isNull()))
+            .getSingleOrNull();
     if (bill == null) return null;
 
     final category = bill.categoryId == null
@@ -242,8 +251,8 @@ class BillRepository {
     final payment = bill.paymentMethodId == null
         ? null
         : await (db.select(db.paymentMethods)
-              ..where((t) => t.id.equals(bill.paymentMethodId!)))
-            .getSingleOrNull();
+                ..where((t) => t.id.equals(bill.paymentMethodId!)))
+              .getSingleOrNull();
 
     final attachments = await _getBillAttachments(billId);
     return BillDetailData(
@@ -310,45 +319,49 @@ class BillRepository {
     final billId = idGenerator.nextId();
 
     await db.transaction(() async {
-      await db.into(db.bills).insert(
-        BillsCompanion.insert(
-          id: billId,
-          accountBookId: accountBookId,
-          transactionType: transactionType.dbValue,
-          amountCents: amountCents,
-          occurredAt: occurredAtUtcMs,
-          categoryId: Value(categoryId),
-          paymentMethodId: Value(paymentMethodId),
-          merchant: Value(
-            (trimmedMerchant == null || trimmedMerchant.isEmpty)
-                ? null
-                : trimmedMerchant,
-          ),
-          remark: Value(
-            (trimmedRemark == null || trimmedRemark.isEmpty)
-                ? null
-                : trimmedRemark,
-          ),
-          source: Value(source.dbValue),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await db
+          .into(db.bills)
+          .insert(
+            BillsCompanion.insert(
+              id: billId,
+              accountBookId: accountBookId,
+              transactionType: transactionType.dbValue,
+              amountCents: amountCents,
+              occurredAt: occurredAtUtcMs,
+              categoryId: Value(categoryId),
+              paymentMethodId: Value(paymentMethodId),
+              merchant: Value(
+                (trimmedMerchant == null || trimmedMerchant.isEmpty)
+                    ? null
+                    : trimmedMerchant,
+              ),
+              remark: Value(
+                (trimmedRemark == null || trimmedRemark.isEmpty)
+                    ? null
+                    : trimmedRemark,
+              ),
+              source: Value(source.dbValue),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
 
       for (var i = 0; i < attachmentAssetIds.length; i++) {
         final attId = idGenerator.nextId();
         final assetId = attachmentAssetIds[i];
-        await db.into(db.billAttachments).insert(
-          BillAttachmentsCompanion.insert(
-            id: attId,
-            accountBookId: accountBookId,
-            billId: billId,
-            assetId: assetId,
-            sortOrder: Value(i),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        await db
+            .into(db.billAttachments)
+            .insert(
+              BillAttachmentsCompanion.insert(
+                id: attId,
+                accountBookId: accountBookId,
+                billId: billId,
+                assetId: assetId,
+                sortOrder: Value(i),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
         await outboxWriter.recordIfCloud(
           accountBookId: accountBookId,
           entityType: 'bill_attachment',
@@ -436,12 +449,9 @@ class BillRepository {
 
       // 若调用方传入了附件列表，则比对差异：移除项写软删除墓碑，新增项插入并维护顺序
       if (attachmentAssetIds != null) {
-        final currentRows =
-            await (db.select(db.billAttachments)
-                  ..where(
-                    (t) => t.billId.equals(billId) & t.deletedAt.isNull(),
-                  ))
-                .get();
+        final currentRows = await (db.select(
+          db.billAttachments,
+        )..where((t) => t.billId.equals(billId) & t.deletedAt.isNull())).get();
 
         final desiredSet = attachmentAssetIds.toSet();
         final activeByAsset = {for (final r in currentRows) r.assetId: r};
@@ -481,20 +491,35 @@ class BillRepository {
                   updatedAt: Value(now),
                 ),
               );
+              await outboxWriter.recordIfCloud(
+                accountBookId: accountBookId,
+                entityType: 'bill_attachment',
+                entityId: existingAtt.id,
+                opType: SyncOpType.upsert,
+                dependsOnAssetId: assetId,
+                payload: {
+                  'id': existingAtt.id,
+                  'bill_id': billId,
+                  'asset_id': assetId,
+                  'sort_order': i,
+                },
+              );
             }
           } else {
             final attId = idGenerator.nextId();
-            await db.into(db.billAttachments).insert(
-              BillAttachmentsCompanion.insert(
-                id: attId,
-                accountBookId: accountBookId,
-                billId: billId,
-                assetId: assetId,
-                sortOrder: Value(i),
-                createdAt: now,
-                updatedAt: now,
-              ),
-            );
+            await db
+                .into(db.billAttachments)
+                .insert(
+                  BillAttachmentsCompanion.insert(
+                    id: attId,
+                    accountBookId: accountBookId,
+                    billId: billId,
+                    assetId: assetId,
+                    sortOrder: Value(i),
+                    createdAt: now,
+                    updatedAt: now,
+                  ),
+                );
             await outboxWriter.recordIfCloud(
               accountBookId: accountBookId,
               entityType: 'bill_attachment',
@@ -533,44 +558,48 @@ class BillRepository {
 
   /// 软删除账单（保留 `bill_attachments` 关联，确保 3 秒内「撤销」可一键原样恢复）。
   Future<void> softDeleteBill(String billId) async {
-    final existing = await (db.select(
-      db.bills,
-    )..where((t) => t.id.equals(billId))).getSingleOrNull();
-    if (existing == null || existing.deletedAt != null) return;
+    await db.transaction(() async {
+      final existing = await (db.select(
+        db.bills,
+      )..where((t) => t.id.equals(billId))).getSingleOrNull();
+      if (existing == null || existing.deletedAt != null) return;
 
-    final now = clock.nowUtcMs();
-    await (db.update(db.bills)..where((t) => t.id.equals(billId))).write(
-      BillsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-    );
+      final now = clock.nowUtcMs();
+      await (db.update(db.bills)..where((t) => t.id.equals(billId))).write(
+        BillsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
 
-    await outboxWriter.recordIfCloud(
-      accountBookId: existing.accountBookId,
-      entityType: 'bill',
-      entityId: billId,
-      opType: SyncOpType.delete,
-      payload: {'id': billId, 'deleted_at': now},
-    );
+      await outboxWriter.recordIfCloud(
+        accountBookId: existing.accountBookId,
+        entityType: 'bill',
+        entityId: billId,
+        opType: SyncOpType.delete,
+        payload: {'id': billId, 'deleted_at': now},
+      );
+    });
   }
 
   /// 撤销删除：清空 `deleted_at` 墓碑并刷新 `updated_at`，流水与汇总即刻原位还原。
   Future<void> restoreBill(String billId) async {
-    final existing = await (db.select(
-      db.bills,
-    )..where((t) => t.id.equals(billId))).getSingleOrNull();
-    if (existing == null || existing.deletedAt == null) return;
+    await db.transaction(() async {
+      final existing = await (db.select(
+        db.bills,
+      )..where((t) => t.id.equals(billId))).getSingleOrNull();
+      if (existing == null || existing.deletedAt == null) return;
 
-    final now = clock.nowUtcMs();
-    await (db.update(db.bills)..where((t) => t.id.equals(billId))).write(
-      BillsCompanion(deletedAt: const Value(null), updatedAt: Value(now)),
-    );
+      final now = clock.nowUtcMs();
+      await (db.update(db.bills)..where((t) => t.id.equals(billId))).write(
+        BillsCompanion(deletedAt: const Value(null), updatedAt: Value(now)),
+      );
 
-    await outboxWriter.recordIfCloud(
-      accountBookId: existing.accountBookId,
-      entityType: 'bill',
-      entityId: billId,
-      opType: SyncOpType.upsert,
-      payload: {'id': billId, 'deleted_at': null},
-    );
+      await outboxWriter.recordIfCloud(
+        accountBookId: existing.accountBookId,
+        entityType: 'bill',
+        entityId: billId,
+        opType: SyncOpType.upsert,
+        payload: {'id': billId, 'deleted_at': null},
+      );
+    });
   }
 
   /// 读取单笔账单的有效图片附件及对应 `media_assets` 元数据。
@@ -586,10 +615,9 @@ class BillRepository {
     if (attRows.isEmpty) return const [];
 
     final assetIds = attRows.map((a) => a.assetId).toList();
-    final assetRows =
-        await (db.select(db.mediaAssets)
-              ..where((t) => t.id.isIn(assetIds) & t.deletedAt.isNull()))
-            .get();
+    final assetRows = await (db.select(
+      db.mediaAssets,
+    )..where((t) => t.id.isIn(assetIds) & t.deletedAt.isNull())).get();
     final assetMap = {for (final a in assetRows) a.id: a};
 
     return [
