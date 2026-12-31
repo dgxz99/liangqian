@@ -11,11 +11,13 @@ import '../data/repositories/import_repository.dart';
 import '../data/repositories/payment_method_repository.dart';
 import '../data/sync/sync_contracts.dart';
 import '../models/analytics_models.dart';
+import '../models/auth_models.dart';
 import '../models/bill_models.dart';
 import '../models/budget_models.dart';
 import '../models/enums.dart';
 import '../services/bill_export_service.dart';
 import '../services/book_cover_service.dart';
+import '../services/local_auth_service.dart';
 import '../services/local_bootstrap_service.dart';
 import '../services/local_media_service.dart';
 import '../services/preferences_service.dart';
@@ -176,7 +178,8 @@ final budgetRepositoryProvider = Provider<BudgetRepository>(
 /// 浅/深色模式状态管理器（变更实时持久化到本地偏好）。
 class ThemeModeNotifier extends Notifier<AppThemePreference> {
   @override
-  AppThemePreference build() => ref.read(preferencesServiceProvider).getThemeMode();
+  AppThemePreference build() =>
+      ref.read(preferencesServiceProvider).getThemeMode();
 
   Future<void> setMode(AppThemePreference mode) async {
     state = mode;
@@ -222,6 +225,11 @@ final userProfileProvider =
     NotifierProvider<UserProfileNotifier, LocalUserProfile>(
       UserProfileNotifier.new,
     );
+
+/// 邮箱账号认证会话状态 Provider（游客态 <-> 已登录态，支持离线完整演示与二期无缝切云端）。
+final authSessionProvider = NotifierProvider<AuthSessionNotifier, AuthSession>(
+  AuthSessionNotifier.new,
+);
 
 /// 当前活跃账本 ID 状态管理器（仅保存在设备本地偏好）。
 class ActiveBookIdNotifier extends Notifier<String?> {

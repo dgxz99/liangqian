@@ -1,6 +1,6 @@
 ---
 name: "两钱 LIANGQIAN — iOS Glassic / Liquid Glass Design System"
-version: "v12 (Finalized)"
+version: "v13 (Finalized)"
 stitch_project: "https://stitch.google.com/projects/5530832812350196"
 stitch_project_id: "5530832812350196"
 description: "Modern iOS Glassic / Liquid Glass personal finance design system across 4 accent themes × Light/Dark modes (8 theme variants), anchored in Sea-Salt Celadon (#0D9488 / #2DD4BF) and Warm Gold (#D97706) with high-contrast tabular numerals and performance-first glass rendering."
@@ -8,7 +8,7 @@ description: "Modern iOS Glassic / Liquid Glass personal finance design system a
 
 # 两钱（LIANGQIAN）设计系统规范（`DESIGN.md`）
 
-> **状态**：已定稿（30 屏高保真视觉与 8 套主题矩阵均已在 Google Stitch 验收通过）  
+> **状态**：已定稿（33 屏高保真视觉与 8 套主题矩阵均已在 Google Stitch 验收通过）  
 > **Stitch 在线画布**：https://stitch.google.com/projects/5530832812350196 （Project ID: `5530832812350196`）  
 > **配套业务与交互基线**：[UI与交互设计规范.md](UI与交互设计规范.md)  
 > **品牌矢量资产（唯一保留海盐青瓷双钱色）**：[logo-light.svg](../assets/logo/logo-light.svg) · [logo-dark.svg](../assets/logo/logo-dark.svg) · [logo-mark.svg](../assets/logo/logo-mark.svg)
@@ -165,7 +165,7 @@ motion:
 
 ---
 
-## 4. Core Page & Interaction Specifications (Finalized v12)
+## 4. Core Page & Interaction Specifications (Finalized v13)
 
 ### 4.1 明细首页（`01` / `15` / `18`–`20` / `26`）
 - **顶栏**：左置账本胶囊（品牌双钱微标 + 账本名 + 下拉箭头），右置搜索圆钮与头像圆钮。
@@ -199,7 +199,8 @@ motion:
 - **「我的」个人中心**：
   - 顶部极简资料卡（带 `>` 进入 `13 个人资料编辑`）；
   - 第一组拆分为清晰 4 行：**`账本与共享`**、**`分类管理`**、**`支付方式`**、**`导入/导出`**；
-  - 第二组收敛为 2 行：**`外观与主题（浅色 · 海盐青瓷 >）`**（点击弹出 `07 外观与主题真毛玻璃抽屉`，仅包含 `外观模式（浅色/深色/跟随系统）` 与 `主题强调色` 四色圆点，切换时整屏与抽屉实时变色预览，**不附加冗余预算条**）、**`关于两钱`**；一期隐藏「预算提醒 / 自动记账」等二期入口。
+  - 第二组收敛为 2 行：**`外观与主题（浅色 · 海盐青瓷 >）`**（点击弹出 `07 外观与主题真毛玻璃抽屉`，仅包含 `外观模式（浅色/深色/跟随系统）` 与 `主题强调色` 四色圆点，切换时整屏与抽屉实时变色预览，**不附加冗余预算条**）、**`关于两钱`**；一期隐藏「预算提醒 / 自动记账」等二期入口；
+  - 底部独立操作卡：**`退出登录`**（柔和淡玫红轻玻璃底，仅已登录态展示，游客态隐藏；点击弹 `06` 同款极简二次确认弹窗，避免从 `13 个人资料` 重复入口）。
 
 ### 4.4 共享账本与归属人展示（`09` / `10` / `11`）
 - **个人账本零干扰**：完全隐藏记录人元素。
@@ -211,9 +212,12 @@ motion:
 - **编辑他人账单态**：进入 `02` 编辑他人账单时，顶部浮现极轻只读提示胶囊 `由 <成员名> 记录`（新建记一笔时不展示）。
 - **成员与邀请页（`10`）**：角色徽章（`所有者 / 管理员 / 普通成员`）、超长昵称省略保护、历史归档折叠行、二维码 + 高熵等宽邀请口令。
 
-### 4.5 登录与个人资料（`12` / `13`）
-- **纯邮箱账号体系**：全站仅使用邮箱登录/注册（邮箱 + 6 位验证码 / 密码登录切换），移除所有手机号输入与展示；`13 个人资料编辑` 中「账号与安全」同步展示脱敏邮箱（`lin***@example.com >`）。
-- **登录页极简游客入口**：`12 登录与注册` 不设左上角 `×` 关闭按钮，顶部双钱 Logo 与标语自然居中，登录卡片下方放置克制的 **`游客进入 >`** 轻入口（无冗长解释句）。
+### 4.5 登录、密码找回与账号安全体系（`12` / `13` / `31` / `32` / `33`）
+- **纯邮箱账号体系（`12` / `13`）**：全站仅使用邮箱登录/注册（邮箱 + 6 位验证码 / 密码登录切换），移除所有手机号输入与展示；`12` 表单底部左右对称放置 **`忘记密码？`** 与 **`密码登录 / 验证码登录`**；`13 个人资料编辑` 专注头像/昵称/性别/个人简介与 **`账号与安全（lin***@example.com >）`** 入口（`退出登录` 统一收口至 `04 我的`，不重复堆放）。
+- **登录页极简游客入口（`12`）**：不设左上角 `×` 关闭按钮，顶部双钱 Logo 与标语自然居中，登录卡片下方放置克制的 **`游客进入 >`** 轻入口（无冗长解释句）。
+- **忘记密码 / 重置密码（`31`）**：从 `12` 的 `忘记密码？` 进入，复用 `12` 同款居中通透 Glassic 卡片 + 左上角圆形轻玻璃 `<`；字段收敛为 `绑定邮箱` + `6 位邮箱验证码` + `新密码（8~32 位含字母与数字）` + `确认新密码` + **`重置并登录`**（提交后递增 `users.token_version`，失效旧设备令牌）。
+- **账号与安全 & 修改密码单层抽屉（`32`）**：从 `13` 的 `账号与安全 >` 进入；第一组玻璃卡包含只读 `绑定邮箱`、`修改密码 >`、`退出其他设备`（自增 `token_version` 下线旧设备）；底部视觉隔离柔和淡玫红 **`注销账号 >`**。点击 `修改密码` 拉起**单层真毛玻璃底部抽屉**，内置 **`原密码验证` | `邮箱验证码`** 原地切换（严禁叠第 2 层抽屉），保存后自动失效其他设备会话。
+- **注销账号独立页（`33` · 应用商店合规 + 防误删）**：顶部柔和珊瑚玫红警示徽章 + 3 条不可逆后果清单（云端账号与个人同步数据永久清除；共享账本历史记账保留且归属名脱敏为 `已注销用户#XXXX`；名下作为所有者的共享账本需先转让或解散）；下方绑定邮箱脱敏展示 + `6 位邮箱验证码` + 显式勾选 `我已知晓注销账号不可逆` 后，方可触发底部全宽珊瑚玫红 **`确认永久注销`**。
 
 ### 4.6 分类管理、支付方式与账本快捷切换（`08` / `14` / `30`）
 - **顶栏内置所属账本快捷切换（`30`）**：`categories` 与 `payment_methods` 均按 `account_book_id` 独立隔离；`分类管理` 与 `支付方式` 顶栏统一采用紧凑双行居中结构——主标题（`分类管理` / `支付方式`）下方紧贴一枚极轻可点玻璃胶囊 **`[封面微标] 账本名 ⌄`**（限宽 `max-w: 176px` 单行省略，左右两侧对称保留圆形轻玻璃 `<` 与 `+` 按钮，不额外拉高整行）。
@@ -288,14 +292,14 @@ motion:
 
 ---
 
-## 6. Stitch 30 屏完整索引（Project `5530832812350196`）
+## 6. Stitch 33 屏完整索引（Project `5530832812350196`）
 
 | 编号 | 页面名称 | Stitch 文件路径 | 核心验证点 |
 | :--- | :--- | :--- | :--- |
 | `01` | 明细首页（海盐青瓷默认） | `screens/ledger-home/LedgerHome.html` | 内嵌年月汇总卡、预算条、副行简称与备注截断、悬浮液态底栏 |
 | `02` | 极速记一笔 | `screens/quick-entry/QuickEntry.html` | 4×3 双色分类、方案 A 单行融合（实测 5 字 `招商信用卡`）、`今天/⌫` 键盘 |
 | `03` | 本地统计 | `screens/statistics/Statistics.html` | KPI 三格卡、居中浮标趋势柱图、分类环形图与排行榜 |
-| `04` | 我的个人中心 | `screens/profile/Profile.html` | 拆分 `分类管理`/`支付方式`、`导入/导出`、一期收敛 |
+| `04` | 我的个人中心 | `screens/profile/Profile.html` | 拆分 `分类管理`/`支付方式`、`导入/导出`、底部独立柔和玫红 `退出登录`（已登录态展示） |
 | `05` | 年月滚轮抽屉 & 浮岛 Toast | `screens/overlay-picker-toast/OverlayPickerToast.html` | 顶部撤销浮岛 Toast + 单层真毛玻璃双列滚轮 |
 | `06` | 自动记账浮卡 & 确认弹窗 | `screens/overlay-auto-confirm/OverlayAutoConfirm.html` | 二期秒开浮卡预留语言 + 危险操作确认弹窗 |
 | `07` | 外观与主题玻璃抽屉 | `screens/overlay-appearance/OverlayAppearance.html` | 深浅切换 + 4 套强调色单行四列（实时整屏预览，无冗余预算条） |
@@ -303,8 +307,8 @@ motion:
 | `09` | 账本管理 | `screens/book-management/BookManagement.html` | 个人/共享账本玻璃卡片（图标/图片封面 + 右上角 `⋯` 圆钮、无重复 `+`）、加入与新建 |
 | `10` | 共享成员管理与邀请 | `screens/member-invite/MemberInvite.html` | 角色徽章、超长昵称省略保护、历史注销成员、二维码与口令 |
 | `11` | 共享账本详情与归属展示 | `screens/shared-detail-edit/SharedDetailEdit.html` | 共享流水三段截断 + 详情抽屉只读记录人 + `1:1` 图片画廊 |
-| `12` | 登录 / 注册 | `screens/auth-login/AuthLogin.html` | 纯邮箱登录/注册、无 `×` 关闭钮、底部克制 `游客进入 >` |
-| `13` | 个人资料编辑 | `screens/profile-edit/ProfileEdit.html` | 头像更换、昵称、性别胶囊、个人简介、脱敏邮箱账号安全 |
+| `12` | 登录 / 注册 | `screens/auth-login/AuthLogin.html` | 纯邮箱登录/注册、对称 `忘记密码？/密码登录`、无 `×` 关闭钮、底部克制 `游客进入 >` |
+| `13` | 个人资料编辑 | `screens/profile-edit/ProfileEdit.html` | 头像更换、昵称、性别胶囊、个人简介、脱敏邮箱 `账号与安全 >` 入口 |
 | `14` | 支付方式管理 & 新建抽屉 | `screens/payment-custom/PaymentCustom.html` | 顶栏内置账本胶囊 + 半屏毛玻璃抽屉 + 8 色板 + 5×3 纯图标网格 + 设为默认开关 |
 | `15` | 深色模式 · 明细首页 | `screens/theme-dark-home/ThemeDarkHome.html` | `#0C0E14` + `#2DD4BF` 暗夜液态玻璃首页 |
 | `16` | 深色模式 · 极速记一笔 | `screens/theme-dark-entry/ThemeDarkEntry.html` | 暗夜语义色分类与单行融合输入键盘 |
@@ -321,4 +325,7 @@ motion:
 | `27` | 导入与导出 · 导入 | `screens/import-export-import/ImportView.html` | 对称 `< \| 导入/导出 \| 🕒` + 两段 `导入/导出` + 两端对齐目标账本 + 零废话来源卡 |
 | `28` | 导入与导出 · 导出 | `screens/import-export-export/ExportView.html` | `导出账本` + `全部/本月/自定义` 起止日期区间块 + `收支类型` + `Excel/CSV` 格式卡 |
 | `29` | 导入记录（独立二级页） | `screens/import-history/ImportHistory.html` | 方案 B 全屏按月分组长列表（复用 `import_batches`），批次 `撤销` 与 `已撤销` 态 |
-| `30` | 分类管理 · 快捷切换账本 | `screens/category-book-switch/CategoryBookSwitch.html` | 顶栏双行 `[封面微标] 账本名 ⌄` 胶囊 + 单层真毛玻璃 `切换账本` 抽屉（仅切当前管理页；支付方式页同款复用） |
+| `30` | 分类管理 · 快捷切换账本 | `screens/category-book-switch/CategoryBookSwitch.html` | 顶栏双行 `[封面微标] 账本名 ⌄` 胶囊 + 紧凑 `32px` 行尾珊瑚玫红删除 + 单层真毛玻璃 `切换账本` 抽屉 |
+| `31` | 忘记密码 / 重置密码 | `screens/auth-reset-password/ResetPassword.html` | 绑定邮箱 + 6 位验证码 + 新密码/确认新密码 + `重置并登录`（同步自增 `token_version`） |
+| `32` | 账号与安全 & 修改密码抽屉 | `screens/account-security/AccountSecurity.html` | `绑定邮箱`/`修改密码`/`退出其他设备` + 隔离 `注销账号` + 单层 `原密码/验证码` 修改密码抽屉 |
+| `33` | 注销账号 | `screens/account-delete/AccountDelete.html` | 3 条不可逆后果清单（含 `已注销用户#XXXX` 脱敏说明）+ 邮箱验证码 + 勾选确认 + 永久注销 |

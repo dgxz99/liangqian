@@ -702,7 +702,7 @@ class BookCoverBadge extends StatelessWidget {
 class GlassTileRow extends StatelessWidget {
   const GlassTileRow({
     super.key,
-    required this.leading,
+    this.leading,
     required this.title,
     this.trailingText,
     this.trailing,
@@ -710,7 +710,7 @@ class GlassTileRow extends StatelessWidget {
     this.showDivider = false,
   });
 
-  final Widget leading;
+  final Widget? leading;
   final String title;
   final String? trailingText;
   final Widget? trailing;
@@ -729,8 +729,7 @@ class GlassTileRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                leading,
-                const SizedBox(width: 12),
+                if (leading != null) ...[leading!, const SizedBox(width: 12)],
                 Expanded(
                   child: Text(
                     title,
@@ -778,7 +777,7 @@ class GlassTileRow extends StatelessWidget {
           Divider(
             height: 1,
             thickness: 0.6,
-            indent: 46,
+            indent: leading != null ? 46 : 16,
             endIndent: 16,
             color: tokens.divider,
           ),
@@ -1056,15 +1055,23 @@ class GlassPageHeader extends StatelessWidget {
     final tokens = context.lqTokens;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 8, 16, subtitle != null ? 8 : 10),
-      child: Row(
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          GlassCircleActionButton(
-            tooltip: '返回',
-            icon: FLucideIcons.chevronLeft,
-            iconSize: 19,
-            onTap: onBack ?? () => Navigator.of(context).maybePop(),
+          Row(
+            children: [
+              GlassCircleActionButton(
+                tooltip: '返回',
+                icon: FLucideIcons.chevronLeft,
+                iconSize: 19,
+                onTap: onBack ?? () => Navigator.of(context).maybePop(),
+              ),
+              const Spacer(),
+              trailing ?? const SizedBox(width: 36, height: 36),
+            ],
           ),
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 72),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1084,7 +1091,6 @@ class GlassPageHeader extends StatelessWidget {
               ],
             ),
           ),
-          trailing ?? const SizedBox(width: 36, height: 36),
         ],
       ),
     );

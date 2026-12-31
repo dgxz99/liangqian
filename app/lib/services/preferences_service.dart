@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/auth_models.dart';
 import '../models/enums.dart';
 
 /// 设备本地偏好持久化服务（当前活跃账本、外观主题、本地个人资料与按账本默认支付方式）。
@@ -16,6 +17,10 @@ class PreferencesService {
   static const _kProfileBio = 'lq_profile_bio';
   static const _kProfileGender = 'lq_profile_gender';
   static const _kDefaultPaymentPrefix = 'lq_default_pm_';
+  static const _kAuthUserId = 'lq_auth_user_id';
+  static const _kAuthEmail = 'lq_auth_email';
+  static const _kAuthTokenVersion = 'lq_auth_token_version';
+  static const _kAuthPasswordDigest = 'lq_auth_password_digest';
 
   final SharedPreferences _prefs;
 
@@ -75,6 +80,47 @@ class PreferencesService {
       await _prefs.remove(key);
     } else {
       await _prefs.setString(key, paymentMethodId);
+    }
+  }
+
+  /// 读取本地持久化的账号会话状态（游客态返回 [AuthSession.guest]）。
+  AuthSession getAuthSession() {
+    final userId = _prefs.getString(_kAuthUserId);
+    final email = _prefs.getString(_kAuthEmail);
+    if (userId == null || userId.isEmpty || email == null || email.isEmpty) {
+      return AuthSession.guest;
+    }
+    final digest = _prefs.getString(_kAuthPasswordDigest);
+    return AuthSession(
+      userId: userId,
+      email: email,
+      tokenVersion: _prefs.getInt(_kAuthTokenVersion) ?? 1,
+      hasPassword: digest != null && digest.isNotEmpty,
+    );
+  }
+
+  /// 保存账号会话状态。
+  Future<void> setAuthSession(AuthSession session) async {
+    if (!session.isSignedIn) {
+      await _prefs.remove(_kAuthUserId);
+      await _prefs.remove(_kAuthEmail);
+      await _prefs.remove(_kAuthTokenVersion);
+      return;
+    }
+    await _prefs.setString(_kAuthUserId, session.userId!);
+    await _prefs.setString(_kAuthEmail, session.email!);
+    await _prefs.setInt(_kAuthTokenVersion, session.tokenVersion);
+  }
+
+  /// 读取本地保存的密码摘要（供离线阶段校验原密码与密码登录）。
+  String? getAuthPasswordDigest() => _prefs.getString(_kAuthPasswordDigest);
+
+  /// 保存或清除本地密码摘要。
+  Future<void> setAuthPasswordDigest(String? digest) async {
+    if (digest == null || digest.isEmpty) {
+      await _prefs.remove(_kAuthPasswordDigest);
+    } else {
+      await _prefs.setString(_kAuthPasswordDigest, digest);
     }
   }
 }

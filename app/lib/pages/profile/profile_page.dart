@@ -6,6 +6,7 @@ import '../../models/enums.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/frosted_widgets.dart';
+import '../auth/auth_login_page.dart';
 import '../books/books_page.dart';
 import '../config/category_manage_page.dart';
 import '../config/payment_method_manage_page.dart';
@@ -29,6 +30,7 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.lqTokens;
     final profile = ref.watch(userProfileProvider);
+    final session = ref.watch(authSessionProvider);
     final themePref = ref.watch(themeModeProvider);
     final accentKey = ref.watch(accentThemeProvider);
     final activeBook = ref.watch(activeBookProvider);
@@ -144,6 +146,43 @@ class ProfilePage extends ConsumerWidget {
                               ],
                             ),
                           ),
+                          if (!session.isSignedIn) ...[
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const AuthLoginPage(),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: tokens.accentSoft,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: tokens.accent.withValues(
+                                      alpha: 0.28,
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Text(
+                                  '登录 / 注册',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: tokens.accent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           Icon(
                             FLucideIcons.chevronRight,
                             size: 18,
@@ -249,6 +288,70 @@ class ProfilePage extends ConsumerWidget {
                         ],
                       ),
                     ),
+
+                    // 4. 底部独立「退出登录」卡片（仅已登录态展示，游客态隐藏；对齐 Stitch 第 04 屏）
+                    if (session.isSignedIn) ...[
+                      const SizedBox(height: 16),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => _confirmLogout(context, ref),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: tokens.isDark
+                                    ? const [
+                                        Color(0x2EFB7185),
+                                        Color(0x1EE11D48),
+                                      ]
+                                    : const [
+                                        Color(0xC7FFFFFF),
+                                        Color(0x94FFF1F2),
+                                      ],
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: tokens.deleteSoftBorder,
+                                width: 1,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '退出登录',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: tokens.deleteSoftText,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 28),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const BrandLogoView(size: 16, useMarkOnly: true),
+                        const SizedBox(width: 6),
+                        TabularText(
+                          '两钱 LIANGQIAN · v1.0.0',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: tokens.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -257,6 +360,20 @@ class ProfilePage extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showGlassConfirmDialog(
+      context: context,
+      title: '退出登录',
+      message: '退出后本地账单与数据仍会完整保留，可随时重新登录。',
+      confirmLabel: '退出登录',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    await ref.read(authSessionProvider.notifier).logout();
+    if (!context.mounted) return;
+    showGlassToast(context, message: '已退出登录', icon: FLucideIcons.logOut);
   }
 
   /// 弹出极简「关于两钱」品牌玻璃抽屉（始终保持海盐青瓷 + 暖金原色 Logo）。

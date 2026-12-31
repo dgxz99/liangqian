@@ -35,9 +35,13 @@ The client application SHALL provide a floating pill bottom navigation bar with 
 - **WHEN** 用户在不同尺寸与分辨率的现代手机竖屏（含窄屏、1.5K/2K 高分屏及高刷新率屏幕）下浏览日常页面
 - **THEN** 顶栏、头像与「我的」页面不展示任何同步红点、云朵状态或同步横幅，且界面遵循安全区（edge-to-edge）并保持清晰不溢出
 
-### Requirement: 「我的」个人中心与极简资料编辑闭环
-The client application SHALL provide a crisp personal center accessible from the top-right avatar without redundant explanatory cards or verbose row subtitles: a top profile card navigating to a dedicated profile edit page (nickname, bio, gender), a first grouped card for `账本管理`, `分类管理`, `支付方式`, and `导入/导出`, and a second grouped card for `外观与主题` (opening the frosted appearance sheet) and `关于两钱`, with zero broken cloud login or "coming soon" placeholders.
+### Requirement: 「我的」个人中心、资料编辑与纯邮箱账号安全体系
+The client application SHALL provide a crisp personal center (`账本与共享`、`分类管理`、`支付方式`、`导入/导出`、`外观与主题`、`关于两钱`, plus signed-in `退出登录` and guest `登录 / 注册` entry), a profile edit page with `账号与安全`, and full email-based auth and security screens (login/register with guest entry, reset password, account security with single-layer change-password sheet, and irreversible account deletion) backed by a pluggable local preview session seam.
 
 #### Scenario: 编辑本地个人资料并持久化
-- **WHEN** 用户在「我的」点击顶部资料卡进入个人资料编辑页，修改本地昵称、个人简介或性别并保存
+- **WHEN** 用户在「我的」点击顶部资料卡进入个人资料编辑页，修改本地昵称、个人简介或性别并点击右上角「保存」
 - **THEN** 修改立即保存到本地偏好并在头像与资料卡实时更新，不触发网络登录流程
+
+#### Scenario: 邮箱注册登录、单层抽屉改密与注销账号全链路
+- **WHEN** 游客从「我的」进入登录/注册页完成邮箱验证码注册或登录，再经由「个人资料 -> 账号与安全」使用单层抽屉修改密码、退出其他设备、退出登录或完成邮箱验证与勾选确认后永久注销账号
+- **THEN** 已登录态下「我的」展示底部「退出登录」、「个人资料」展示脱敏邮箱，改密/重置密码/退出其他设备递增 `tokenVersion`，退出或注销后平滑切回游客态且本地账单数据完好保留

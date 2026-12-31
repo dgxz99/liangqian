@@ -6,8 +6,14 @@ import '../../models/enums.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/frosted_widgets.dart';
+import '../auth/account_security_page.dart';
+import '../auth/auth_login_page.dart';
 
-/// 个人资料编辑页（对齐 `docs/DESIGN.md` 第 13 屏：头像预览、昵称、性别胶囊与个人简介）。
+/// 个人资料编辑页（1:1 对齐 Stitch 第 `13` 屏 `ProfileEdit.html`）：
+/// - 顶栏左圆返回 `<` | 中 `个人资料` | 右海盐青瓷轻玻璃 `保存` 胶囊；
+/// - 居中 `80×80` 头像预览（带右下相机微标）；
+/// - 镜面玻璃分组表单卡（昵称 / 性别胶囊 / 个人简介 + 实时字数）；
+/// - 底部独立镜面玻璃入口 `账号与安全（脱敏邮箱 >）`（已登录进第 `32` 屏，游客态进第 `12` 屏登录/注册）。
 class ProfileEditPage extends ConsumerStatefulWidget {
   const ProfileEditPage({super.key});
 
@@ -48,13 +54,14 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           ),
         );
     if (!mounted) return;
-    showGlassToast(context, message: '资料已保存');
+    showGlassToast(context, message: '资料已保存', icon: FLucideIcons.check);
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.lqTokens;
+    final session = ref.watch(authSessionProvider);
     final previewInitial = _nicknameCtrl.text.trim().isEmpty
         ? '两'
         : String.fromCharCode(_nicknameCtrl.text.trim().runes.first);
@@ -66,87 +73,337 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           bottom: false,
           child: Column(
             children: [
-              const GlassPageHeader(title: '个人资料'),
+              GlassPageHeader(
+                title: '个人资料',
+                trailing: GestureDetector(
+                  onTap: _save,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.accentSoft,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: tokens.accent.withValues(alpha: 0.30),
+                        width: 0.9,
+                      ),
+                    ),
+                    child: Text(
+                      '保存',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: tokens.accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
                   children: [
-                    // 顶部居中头像预览
+                    // 1. 顶部居中 80×80 头像预览 + 相机徽标
                     Center(
-                      child: FrostedSurfaceCard(
-                        borderRadius: 999,
-                        padding: const EdgeInsets.all(6),
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                tokens.accentSoft,
-                                tokens.accent.withValues(alpha: 0.28),
-                              ],
+                      child: SizedBox(
+                        width: 84,
+                        height: 84,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            FrostedSurfaceCard(
+                              borderRadius: 999,
+                              padding: const EdgeInsets.all(4),
+                              child: Container(
+                                width: 76,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      tokens.accentSoft,
+                                      tokens.accent.withValues(alpha: 0.28),
+                                    ],
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  previewInitial,
+                                  style: TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
+                                    color: tokens.accent,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            previewInitial,
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              color: tokens.accent,
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: tokens.orbGradientColors,
+                                  ),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  FLucideIcons.camera,
+                                  size: 13.5,
+                                  color: tokens.orbIconColor,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 22),
 
-                    // 玻璃表单卡
+                    // 2. 镜面玻璃资料分组卡（昵称 / 性别 / 个人简介）
                     FrostedSurfaceCard(
                       borderRadius: 22,
-                      padding: const EdgeInsets.all(18),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          FTextField(
-                            control: .managed(
-                              controller: _nicknameCtrl,
-                              onChange: (_) => setState(() {}),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
                             ),
-                            label: const Text('昵称'),
-                            maxLength: 32,
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            '性别',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.textPrimary,
+                            child: Row(
+                              children: [
+                                Text(
+                                  '昵称',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: tokens.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _nicknameCtrl,
+                                    maxLength: 24,
+                                    textAlign: TextAlign.right,
+                                    onChanged: (_) => setState(() {}),
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: tokens.textPrimary,
+                                    ),
+                                    decoration: InputDecoration(
+                                      counterText: '',
+                                      hintText: '输入昵称',
+                                      hintStyle: TextStyle(
+                                        fontSize: 14.5,
+                                        color: tokens.textTertiary,
+                                      ),
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          FrostedSegmentedTabs<UserGender>(
-                            items: UserGender.values,
-                            selected: _selectedGender,
-                            labelBuilder: (g) => g.label,
-                            onSelected: (g) =>
-                                setState(() => _selectedGender = g),
+                          Divider(
+                            height: 1,
+                            thickness: 0.6,
+                            indent: 16,
+                            endIndent: 16,
+                            color: tokens.divider,
                           ),
-                          const SizedBox(height: 16),
-                          FTextField(
-                            control: .managed(controller: _bioCtrl),
-                            label: const Text('个人简介'),
-                            maxLength: 80,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Text(
+                                  '性别',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: tokens.textSecondary,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.all(2.5),
+                                  decoration: BoxDecoration(
+                                    color: tokens.isDark
+                                        ? const Color(0x40FFFFFF)
+                                        : const Color(0x66FFFFFF),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: tokens.cardBorder,
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (final g in UserGender.values)
+                                        GestureDetector(
+                                          onTap: () => setState(
+                                            () => _selectedGender = g,
+                                          ),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 160,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _selectedGender == g
+                                                  ? (tokens.isDark
+                                                        ? tokens.accentSoft
+                                                        : Colors.white
+                                                              .withValues(
+                                                                alpha: 0.94,
+                                                              ))
+                                                  : Colors.transparent,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              g.label,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: _selectedGender == g
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: _selectedGender == g
+                                                    ? tokens.accent
+                                                    : tokens.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Divider(
+                            height: 1,
+                            thickness: 0.6,
+                            indent: 16,
+                            endIndent: 16,
+                            color: tokens.divider,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      '个人简介',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: tokens.textSecondary,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    TabularText(
+                                      '${_bioCtrl.text.length}/40',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: tokens.textTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: tokens.isDark
+                                        ? const Color(0x52161C26)
+                                        : const Color(0x99FFFFFF),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: tokens.isDark
+                                          ? const Color(0x1EFFFFFF)
+                                          : const Color(0xE0FFFFFF),
+                                      width: 0.9,
+                                    ),
+                                  ),
+                                  child: TextField(
+                                    controller: _bioCtrl,
+                                    maxLength: 40,
+                                    maxLines: 2,
+                                    minLines: 1,
+                                    onChanged: (_) => setState(() {}),
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      color: tokens.textPrimary,
+                                    ),
+                                    decoration: InputDecoration(
+                                      counterText: '',
+                                      hintText: '写一句记录生活的签名',
+                                      hintStyle: TextStyle(
+                                        fontSize: 14,
+                                        color: tokens.textTertiary,
+                                      ),
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    FButton(onPress: _save, child: const Text('保存')),
+                    const SizedBox(height: 16),
+
+                    // 3. 账号与安全入口卡（已登录展示脱敏邮箱进 32 屏；游客态提示未登录进 12 屏）
+                    FrostedSurfaceCard(
+                      borderRadius: 22,
+                      child: GlassTileRow(
+                        title: '账号与安全',
+                        trailingText: session.isSignedIn
+                            ? session.maskedEmail
+                            : '未登录 · 去登录',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => session.isSignedIn
+                                  ? const AccountSecurityPage()
+                                  : const AuthLoginPage(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
