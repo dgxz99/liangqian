@@ -15,7 +15,7 @@ The client application SHALL render the ledger home view for the active book and
 
 #### Scenario: 预算进度条预警与超支态
 - **WHEN** 当月总支出达到有效预算的 80% 以上但未超过 100%，或超过 100%
-- **THEN** 预算进度条分别以预警色与警示色渲染，超支时明确展示超支金额，点击进度条可直接打开预算设置抽屉
+- **THEN** 预算进度条与徽章分别以暖橘渐变预警色与珊瑚玫红（Soft Coral Rose）柔光超支色渲染（百分比超过 999% 时徽章封顶显示 `已超支 999%+` 防止撑爆胶囊），超支时明确展示超支金额，点击进度条可直接打开预算设置抽屉
 
 ### Requirement: 半屏账单详情抽屉与左滑快捷删除撤销
 The client application SHALL open a half-screen detail bottom sheet when tapping any bill row (displaying category, merchant if present, amount, payment method, occurred date/time, remark, and image gallery, plus Edit and Delete actions), and MUST support swipe-to-delete on bill rows with a 3-second undo toast.
@@ -36,8 +36,8 @@ The client application SHALL provide a fast bill-entry page featuring an `expens
 - **THEN** 金额栏实时求值展示等宽结果 `¥40.00`（不叠加小灰字算式），点击「完成」后以整数分 `4000` 写入本地 `bills` 表并关闭记一笔页返回明细首页
 
 #### Scenario: 点击日期键选择记账时间
-- **WHEN** 用户点击 4×4 键盘右上角「今天」键并选择非今日日期或调整时刻
-- **THEN** 按钮文案动态更新为简短月日（如 `12/28`），保存时以所选本地时刻转换为 UTC 毫秒落库
+- **WHEN** 用户点击 4×4 键盘右上角「今天」键打开一体化日期与时间单层毛玻璃抽屉
+- **THEN** 抽屉采用对称极简顶栏（纯灰无框 `取消` | `选择时间` | 主题色 `确定`）、`今天/昨天/前天` 快捷胶囊、点击 `YYYY年M月 ⌄` 原地切页双列年月滚轮、7 列等宽月历，以及底部点击 `时刻（24小时制）` 原地切页的 24 小时制双列毛玻璃滚轮（零 Material 圆形表盘与嵌套抽屉）；选非今日日期时键盘按钮文案动态更新为简短月日（如 `12/28`），保存时以所选本地时刻转换为 UTC 毫秒落库
 
 #### Scenario: 展开输入法填写备注与选填商户（含最近高频商户快选）
 - **WHEN** 用户点击记一笔单行融合条中的「备注...」唤起系统输入法

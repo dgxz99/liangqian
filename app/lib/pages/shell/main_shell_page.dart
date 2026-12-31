@@ -2,19 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../models/budget_models.dart';
+import '../../models/bill_models.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/format_utils.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
-import '../../widgets/year_month_picker_sheet.dart';
 import '../books/book_switcher_sheet.dart';
-import '../config/budget_setting_sheet.dart';
+import '../entry/quick_entry_page.dart';
+import '../ledger/ledger_home_page.dart';
 import '../profile/profile_page.dart';
 
 /// 两钱主导航壳（对齐 `docs/DESIGN.md` 第 01/15/18~20 屏）：
-/// - 顶栏：左侧账本胶囊（品牌双钱微标 + 账本名 + 下拉箭头），右侧搜索圆钮与头像圆钮；日常零同步状态噪点。
+/// - 顶栏：左侧账本胶囊（品牌双钱微标/自定义封面 + 账本名 + 下拉箭头），右侧搜索圆钮与头像圆钮；日常零同步状态噪点。
 /// - 底栏：对称 3 项悬浮液态玻璃胶囊（明细 | 中央 `+` 玻璃球 | 统计），选中项以液态透镜高亮。
 class MainShellPage extends ConsumerStatefulWidget {
   const MainShellPage({
@@ -37,15 +36,15 @@ class MainShellPage extends ConsumerStatefulWidget {
 class _MainShellPageState extends ConsumerState<MainShellPage> {
   int _activeTab = 0;
 
-  void _handleQuickEntry() {
-    if (widget.onOpenEntry != null) {
+  void _handleQuickEntry({BillDetailData? editingBill}) {
+    if (editingBill == null && widget.onOpenEntry != null) {
       widget.onOpenEntry!();
       return;
     }
-    showGlassToast(
-      context,
-      message: '记一笔页将在第 3 批接入',
-      icon: FLucideIcons.sparkles,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuickEntryPage(editingBill: editingBill),
+      ),
     );
   }
 
@@ -96,7 +95,10 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
                       index: _activeTab,
                       children: [
                         widget.ledgerTabBuilder?.call(context) ??
-                            const _LedgerOverviewPlaceholder(),
+                            LedgerHomePage(
+                              onEditBill: (detail) =>
+                                  _handleQuickEntry(editingBill: detail),
+                            ),
                         widget.analyticsTabBuilder?.call(context) ??
                             const _AnalyticsOverviewPlaceholder(),
                       ],
@@ -115,7 +117,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
                 activeTab: _activeTab,
                 tokens: tokens,
                 onSelectTab: (index) => setState(() => _activeTab = index),
-                onTapAdd: _handleQuickEntry,
+                onTapAdd: () => _handleQuickEntry(),
               ),
             ),
           ],
@@ -272,7 +274,7 @@ class _FloatingLiquidBottomPill extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          // 中央 3 段渐变液态玻璃球 `+`（8 套主题独立球体渐变与高对比图标色）
+          // 中央 3 段渐变液态玻璃球 `+`
           Semantics(
             label: '记一笔',
             button: true,
@@ -387,247 +389,6 @@ class _LiquidNavTab extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// 明细首页骨架（对齐 `docs/DESIGN.md` 第 4.1 节一体化月度汇总玻璃卡；第 3 批接入真实流水列表）。
-class _LedgerOverviewPlaceholder extends ConsumerWidget {
-  const _LedgerOverviewPlaceholder();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tokens = context.lqTokens;
-    final book = ref.watch(activeBookProvider);
-    final monthKey = ref.watch(selectedMonthProvider);
-    final budgetAsync = book == null
-        ? const AsyncValue<EffectiveBudget?>.data(null)
-        : ref.watch(
-            effectiveBudgetProvider((bookId: book.id, monthKey: monthKey)),
-          );
-    final budget = budgetAsync.valueOrNull;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 114),
-      children: [
-        // 一体化月度汇总玻璃卡：内嵌 < YYYY年M月 ⌄ > 与右上角预算徽章同基线对齐
-        FrostedSurfaceCard(
-          borderRadius: 24,
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  EmbeddedMonthSwitcher(
-                    label: DateTimeBoundary.formatMonthKeyCn(monthKey),
-                    onPrev: () =>
-                        ref.read(selectedMonthProvider.notifier).shift(-1),
-                    onNext: () =>
-                        ref.read(selectedMonthProvider.notifier).shift(1),
-                    onTapPicker: () async {
-                      final picked = await showYearMonthPickerSheet(
-                        context: context,
-                        initialMonthKey: monthKey,
-                      );
-                      if (picked != null) {
-                        ref
-                            .read(selectedMonthProvider.notifier)
-                            .setMonth(picked);
-                      }
-                    },
-                  ),
-                  const Spacer(),
-                  // 右上角可点击预算徽章（未设预算时引导设置，已设时展示已用百分比）
-                  GestureDetector(
-                    onTap: book == null
-                        ? null
-                        : () => showBudgetSettingSheet(
-                            context: context,
-                            bookId: book.id,
-                            monthKey: monthKey,
-                          ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.accentSoft,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: tokens.accent.withValues(alpha: 0.22),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TabularText(
-                            budget == null ? '月度预算' : '预算已用 0%',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.accent,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            FLucideIcons.chevronRight,
-                            size: 13,
-                            color: tokens.accent,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                '本月支出',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              TabularText(
-                MoneyFormatter.formatCents(0, withSymbol: true),
-                style: TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.75,
-                  height: 1.15,
-                  color: tokens.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              // 并排收入与结余
-              Row(
-                children: [
-                  _MiniStatCell(
-                    label: '收入',
-                    value: MoneyFormatter.formatCents(0, withSymbol: true),
-                    valueColor: tokens.incomeColor,
-                  ),
-                  const SizedBox(width: 24),
-                  _MiniStatCell(
-                    label: '结余',
-                    value: MoneyFormatter.formatCents(0, withSymbol: true),
-                    valueColor: tokens.textPrimary,
-                  ),
-                ],
-              ),
-              if (budget != null) ...[
-                const SizedBox(height: 14),
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: book == null
-                      ? null
-                      : () => showBudgetSettingSheet(
-                          context: context,
-                          bookId: book.id,
-                          monthKey: monthKey,
-                        ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TabularText(
-                            '${budget.isMonthOverride ? '本月预算' : '默认月预算'} ${MoneyFormatter.formatCents(budget.amountCents, withSymbol: true)}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: tokens.textSecondary,
-                            ),
-                          ),
-                          TabularText(
-                            '剩余 ${MoneyFormatter.formatCents(budget.amountCents, withSymbol: true)}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: 0,
-                          minHeight: 6,
-                          backgroundColor: tokens.divider,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            tokens.accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FrostedSurfaceCard(
-          borderRadius: 22,
-          padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
-          child: Column(
-            children: [
-              const BrandLogoView(size: 50, useMarkOnly: true),
-              const SizedBox(height: 12),
-              Text(
-                '本月暂无账单',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  color: tokens.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniStatCell extends StatelessWidget {
-  const _MiniStatCell({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.lqTokens;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 12.5, color: tokens.textTertiary),
-        ),
-        const SizedBox(width: 6),
-        TabularText(
-          value,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: valueColor,
-          ),
-        ),
-      ],
     );
   }
 }

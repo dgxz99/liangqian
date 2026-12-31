@@ -64,11 +64,21 @@ class BooksPage extends ConsumerWidget {
                   final book = books[index];
                   final isActive = book.id == activeBook?.id;
                   final bookType = BookType.fromDb(book.type);
+                  final stat = ref
+                      .watch(
+                        bookMonthStatProvider((
+                          bookId: book.id,
+                          monthKey: monthKey,
+                        )),
+                      )
+                      .valueOrNull;
                   return _BookGlassCard(
                     book: book,
                     bookType: bookType,
                     isActive: isActive,
                     monthNum: monthNum,
+                    monthExpenseCents: stat?.expenseCents ?? 0,
+                    monthBillCount: stat?.billCount ?? 0,
                     canDelete: books.length > 1,
                     onTap: () async {
                       await ref
@@ -171,6 +181,8 @@ class _BookGlassCard extends StatelessWidget {
     required this.bookType,
     required this.isActive,
     required this.monthNum,
+    required this.monthExpenseCents,
+    required this.monthBillCount,
     required this.canDelete,
     required this.onTap,
     required this.onAction,
@@ -180,6 +192,8 @@ class _BookGlassCard extends StatelessWidget {
   final BookType bookType;
   final bool isActive;
   final int monthNum;
+  final int monthExpenseCents;
+  final int monthBillCount;
   final bool canDelete;
   final VoidCallback onTap;
   final ValueChanged<String> onAction;
@@ -342,7 +356,10 @@ class _BookGlassCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       TabularText(
-                        MoneyFormatter.formatCents(0, withSymbol: true),
+                        MoneyFormatter.formatCents(
+                          monthExpenseCents,
+                          withSymbol: true,
+                        ),
                         style: TextStyle(
                           fontSize: 21,
                           fontWeight: FontWeight.w700,
@@ -353,7 +370,7 @@ class _BookGlassCard extends StatelessWidget {
                     ],
                   ),
                   TabularText(
-                    '$monthNum月 · 0笔',
+                    '$monthNum月 · $monthBillCount笔',
                     style: TextStyle(
                       fontSize: 12,
                       color: tokens.textSecondary,

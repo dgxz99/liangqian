@@ -23,6 +23,7 @@ class CategoryIconWidget extends StatelessWidget {
     this.size = 40,
     this.iconSize,
     this.showContainer = true,
+    this.colorOverride,
   });
 
   final String? iconKey;
@@ -31,9 +32,13 @@ class CategoryIconWidget extends StatelessWidget {
   final double? iconSize;
   final bool showContainer;
 
+  /// 可选前景图标覆写色（如记一笔分类选中态在实心语义色底块上展示纯白图标）。
+  final Color? colorOverride;
+
   @override
   Widget build(BuildContext context) {
     final pair = context.lqTokens.colorForCategory(colorKey);
+    final fgColor = colorOverride ?? pair.foreground;
     final resolvedIconSize = iconSize ?? size * 0.50;
     final svgPath = IconCatalog.externalCategorySvgPath(iconKey);
 
@@ -42,12 +47,12 @@ class CategoryIconWidget extends StatelessWidget {
             svgPath,
             width: resolvedIconSize,
             height: resolvedIconSize,
-            colorFilter: ColorFilter.mode(pair.foreground, BlendMode.srcIn),
+            colorFilter: ColorFilter.mode(fgColor, BlendMode.srcIn),
           )
         : Icon(
             IconCatalog.categoryIcon(iconKey),
             size: resolvedIconSize,
-            color: pair.foreground,
+            color: fgColor,
           );
 
     if (!showContainer) return glyph;

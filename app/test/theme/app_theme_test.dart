@@ -50,6 +50,22 @@ void main() {
       );
       expect(charcoalDark.accent, const Color(0xFFE5E7EB));
       expect(charcoalDark.orbIconColor, const Color(0xFF111827));
+
+      // v9 珊瑚玫红超支态与柔和琥珀防撞色预警态校验
+      final amberLight = LiangqianThemeTokens.resolve(
+        brightness: Brightness.light,
+        accentKey: AccentThemeKey.amber,
+      );
+      expect(
+        tealLight.budgetOverrunGradientColors,
+        const [Color(0xFFFB7185), Color(0xFFE11D48)],
+      );
+      expect(tealLight.budgetOverrunText, const Color(0xFFBE123C));
+      expect(tealDark.budgetOverrunText, const Color(0xFFFDA4AF));
+      expect(
+        amberLight.budgetWarningGradientColors.first,
+        const Color(0xFFEA580C),
+      );
     });
 
     test('8 组分类语义色板在浅深色下均合法且未知色键安全回退岩灰', () {

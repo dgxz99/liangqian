@@ -2,15 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database/app_database.dart';
+import '../data/repositories/bill_repository.dart';
 import '../data/repositories/book_repository.dart';
 import '../data/repositories/budget_repository.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/payment_method_repository.dart';
 import '../data/sync/sync_contracts.dart';
+import '../models/bill_models.dart';
 import '../models/budget_models.dart';
 import '../models/enums.dart';
 import '../services/book_cover_service.dart';
 import '../services/local_bootstrap_service.dart';
+import '../services/local_media_service.dart';
 import '../services/preferences_service.dart';
 import '../utils/app_clock.dart';
 import '../utils/format_utils.dart';
@@ -110,6 +113,25 @@ final categoryRepositoryProvider = Provider<CategoryRepository>(
 /// 支付方式仓储 Provider。
 final paymentMethodRepositoryProvider = Provider<PaymentMethodRepository>(
   (ref) => PaymentMethodRepository(
+    db: ref.watch(databaseProvider),
+    idGenerator: ref.watch(idGeneratorProvider),
+    clock: ref.watch(clockProvider),
+    outboxWriter: ref.watch(syncOutboxWriterProvider),
+  ),
+);
+
+/// 账单图片选图压缩落盘服务 Provider。
+final localMediaServiceProvider = Provider<LocalMediaService>(
+  (ref) => LocalMediaService(
+    db: ref.watch(databaseProvider),
+    idGenerator: ref.watch(idGeneratorProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// 核心账单仓储 Provider。
+final billRepositoryProvider = Provider<BillRepository>(
+  (ref) => BillRepository(
     db: ref.watch(databaseProvider),
     idGenerator: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),
@@ -295,3 +317,45 @@ final effectiveBudgetProvider =
             monthKey: args.monthKey,
           );
     });
+
+/// 指定账本与月份的实时明细汇总与按日分组流水流。
+typedef MonthlyLedgerArgs = ({String bookId, String monthKey});
+
+final monthlyLedgerProvider =
+    StreamProvider.family<MonthlyLedgerSummary, MonthlyLedgerArgs>((ref, args) {
+      return ref
+          .watch(billRepositoryProvider)
+          .watchMonthlyLedger(
+            accountBookId: args.bookId,
+            monthKey: args.monthKey,
+          );
+    });
+
+/// 指定账本与月份的轻量支出/笔数流（供账本管理卡片实时显示）。
+final bookMonthStatProvider =
+    StreamProvider.family<BookMonthStat, MonthlyLedgerArgs>((ref, args) {
+      return ref
+          .watch(billRepositoryProvider)
+          .watchBookMonthStat(
+            accountBookId: args.bookId,
+            monthKey: args.monthKey,
+          );
+    });
+
+/// 单笔账单完整详情流（含关联图片附件）。
+final billDetailProvider = StreamProvider.family<BillDetailData?, String>((
+  ref,
+  billId,
+) {
+  return ref.watch(billRepositoryProvider).watchBillDetail(billId);
+});
+
+/// 指定账本最近高频使用的非空商户列表（供记一笔展开态快捷点选）。
+final recentMerchantsProvider = FutureProvider.family<List<String>, String>((
+  ref,
+  bookId,
+) {
+  return ref
+      .watch(billRepositoryProvider)
+      .getRecentMerchants(accountBookId: bookId);
+});

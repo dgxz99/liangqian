@@ -84,15 +84,26 @@ class _YearMonthWheelSheetBodyState extends State<_YearMonthWheelSheetBody> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 极简工具头：取消 | 本月快捷 | 确定
+          // 极简工具头：纯灰无框取消 | 本月快捷 | 主题色加粗确定
           Row(
             children: [
-              FButton(
-                variant: .ghost,
-                size: .sm,
-                mainAxisSize: .min,
-                onPress: () => Navigator.of(context).pop(),
-                child: const Text('取消'),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(context).pop(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    '取消',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textTertiary,
+                    ),
+                  ),
+                ),
               ),
               const Spacer(),
               GestureDetector(
@@ -113,16 +124,21 @@ class _YearMonthWheelSheetBodyState extends State<_YearMonthWheelSheetBody> {
                 ),
               ),
               const Spacer(),
-              FButton(
-                variant: .ghost,
-                size: .sm,
-                mainAxisSize: .min,
-                onPress: _confirmSelection,
-                child: Text(
-                  '确定',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: tokens.accent,
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _confirmSelection,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    '确定',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.accent,
+                    ),
                   ),
                 ),
               ),

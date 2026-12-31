@@ -103,6 +103,44 @@ class LiangqianThemeTokens extends ThemeExtension<LiangqianThemeTokens> {
   /// 是否处于深色模式。
   bool get isDark => brightness == Brightness.dark;
 
+  /// 预算预警态（80%~100%）进度条暖橘渐变（柔和琥珀浅色主题偏向暖橘红，避免与主色撞色）。
+  List<Color> get budgetWarningGradientColors => isDark
+      ? const [Color(0xFFFBBF24), Color(0xFFFB923C)]
+      : (accentKey == AccentThemeKey.amber
+            ? const [Color(0xFFEA580C), Color(0xFFC2410C)]
+            : const [Color(0xFFF59E0B), Color(0xFFEA580C)]);
+
+  /// 预算预警态徽章底色 / 边框 / 文字色。
+  Color get budgetWarningBadgeBg =>
+      isDark ? const Color(0x29EA580C) : const Color(0x1AEA580C);
+  Color get budgetWarningBadgeBorder =>
+      isDark ? const Color(0x47FB923C) : const Color(0x38EA580C);
+  Color get budgetWarningText =>
+      isDark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C);
+
+  /// 预算超支态（>100%）珊瑚玫红渐变（对齐 `docs/DESIGN.md` 第 2.4 节与第 24 屏）。
+  List<Color> get budgetOverrunGradientColors => isDark
+      ? const [Color(0xFFFDA4AF), Color(0xFFFB7185)]
+      : const [Color(0xFFFB7185), Color(0xFFE11D48)];
+
+  /// 预算超支态轨道 / 徽章底色 / 边框 / 文字色。
+  Color get budgetOverrunTrack =>
+      isDark ? const Color(0x29FB7185) : const Color(0x1AE11D48);
+  Color get budgetOverrunBadgeBg =>
+      isDark ? const Color(0x29FB7185) : const Color(0x1AE11D48);
+  Color get budgetOverrunBadgeBorder =>
+      isDark ? const Color(0x47FB7185) : const Color(0x33E11D48);
+  Color get budgetOverrunText =>
+      isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C);
+
+  /// 柔和淡玫红轻玻璃删除按钮配色（对齐第 24 屏 `btn-delete-rose`）。
+  Color get deleteSoftBg =>
+      isDark ? const Color(0x24FB7185) : const Color(0x17E11D48);
+  Color get deleteSoftBorder =>
+      isDark ? const Color(0x42FB7185) : const Color(0x2EE11D48);
+  Color get deleteSoftText =>
+      isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C);
+
   /// 根据 `color_key` 获取当前明暗模式下的分类语义配色，未命中回退至岩灰 `slate`。
   SemanticColorPair colorForCategory(String? colorKey) {
     final key = CategoryColorKey.fromKey(colorKey);
@@ -220,8 +258,8 @@ class LiangqianThemeTokens extends ThemeExtension<LiangqianThemeTokens> {
       divider: isDark ? const Color(0x1AFFFFFF) : const Color(0x14171D1C),
       expenseColor: isDark ? const Color(0xFFF3F7F6) : const Color(0xFF171D1C),
       incomeColor: isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0D9488),
-      warningColor: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
-      dangerColor: isDark ? const Color(0xFFF87171) : const Color(0xFFBA1A1A),
+      warningColor: isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C),
+      dangerColor: isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
       categoryColors: categoryColors,
     );
   }

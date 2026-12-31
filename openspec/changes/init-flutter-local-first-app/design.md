@@ -10,7 +10,7 @@
 - 收口品牌 Logo 至海盐青瓷三件套（`logo-light.svg`、`logo-dark.svg`、`logo-mark.svg`），并在 Flutter 工程内无路径兼容问题地接入应用图标与界面品牌资源。
 - 构建高内聚、按功能分层的 `app/` Flutter Local-First 架构，以 Drift SQLite 作为唯一本地数据源，使统计、预算、搜索与导入全部在本地毫秒级闭环。
 - 完整落地与 `docs/架构与数据模型设计.md` 同构的 11 张客户端表及可替换同步边界（`SyncEngine` / `AuthGateway` / `SyncOutboxWriter`），确保第二批接入 `server/` 云同步与多人共享时零表结构推翻。
-- 高保真还原 `docs/DESIGN.md`（v5 定稿，20 屏 + 8 套 iOS Glassic / Liquid Glass 主题矩阵）与 `docs/UI与交互设计规范.md` 的现代液态玻璃体验，同时严格遵守 `BackdropFilter` 性能护栏、外部图标解耦规范与全链条等宽数字规范。
+- 高保真还原 `docs/DESIGN.md`（v9 定稿，24 屏 + 8 套 iOS Glassic / Liquid Glass 主题矩阵）与 `docs/UI与交互设计规范.md` 的现代液态玻璃体验，同时严格遵守 `BackdropFilter` 性能护栏、外部图标解耦规范与全链条等宽数字规范。
 - 为核心领域逻辑（UUIDv7、算式求值、预算解析、LWW/软删除仓储、本地统计聚合、CSV 解析与 `dedup_hash` 去重/撤销）建立可重复执行的 Drift 内存库单元测试与关键页面 Widget 测试。
 
 **Non-Goals:**
@@ -59,7 +59,7 @@
   - **Brand Logo Invariant**：双钱叠透矢量 Logo（`app/assets/logo/logo-mark.svg`）在任意强调色与深浅模式下始终保留海盐青瓷 + 暖金原色，不随主题变色。
   - 统一封装 `TabularMoneyText` 组件，强制 `fontFeatures: [FontFeature.tabularFigures()]`。
   - **现代高分屏（1.5K / 2K）与高刷屏（90Hz / 120Hz）性能护栏**：
-    1. `FrostedChromeContainer`（含 `ClipRRect + BackdropFilter`）：同屏严格收敛至 1~2 处静态/悬浮层——仅允许用于底部对称 3 项悬浮液态玻璃胶囊、顶部浮岛式现代 Toast、单层真毛玻璃底部抽屉（遵循 Anti-Stacking 规范：同屏最多 1 层底部抽屉，二级选择采用单抽屉内 `AnimatedSize` 原地切页 + `< 返回`）、极简确认弹窗与全屏灯箱操作条（保障 120Hz 高刷下 `8.3ms` 帧预算余量）。
+    1. `FrostedChromeContainer`（含 `ClipRRect + BackdropFilter`）：同屏严格收敛至 1~2 处静态/悬浮层——仅允许用于底部对称 3 项悬浮液态玻璃胶囊、顶部浮岛式现代 Toast、单层真毛玻璃底部抽屉（遵循 Anti-Stacking 规范：同屏最多 1 层底部抽屉，新建账本选封面、一体化日期时间抽屉切年月与 24 小时制时/分滚轮均采用单抽屉内 `AnimatedSize` 原地切页 + `< 返回`，彻底弃用 Material 12h 圆形表盘弹窗）、极简确认弹窗与全屏灯箱操作条（保障 120Hz 高刷下 `8.3ms` 帧预算余量）。
     2. `FrostedSurfaceCard`（无 `BackdropFilter`，仅对角半透明渐变表面 + 左上细高光折光边 + 轻主题色柔影）：用于一体化月度汇总卡（内嵌 `< YYYY年M月 ⌄ >`）、按日分组账单流水卡片、统计卡片、4 列分类网格与搜索结果列表。
     3. 缩略图与详情画廊 `Image.file` 传入按显示尺寸与 `devicePixelRatio` 动态计算的 `cacheWidth`；Android 端在 `MainActivity.kt` 通过原生 `Display.Mode` 启用高刷新率（不依赖过时第三方插件）并做好 Android 15 edge-to-edge 安全区适配。
   - **图标资产解耦（Icon Registry）**：系统通用控件图标使用 `forui` 线性图标；分类与支付方式图标统一经 `CategoryIconWidget(iconKey, colorKey, size)` 与 `PaymentIconWidget(iconKey, colorKey, size)` 渲染，优先加载 `app/assets/icons/categories/<iconKey>.svg` 与 `app/assets/icons/payments/<iconKey>.svg` 外部 SVG，缺失时优雅回退内置矢量图标，保障后续外部替换零布局改动。
