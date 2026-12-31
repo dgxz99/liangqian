@@ -1,0 +1,228 @@
+import 'package:drift/drift.dart';
+
+import '../../models/enums.dart';
+import '../../utils/app_clock.dart';
+import '../../utils/id_generator.dart';
+import '../database/app_database.dart';
+import '../sync/sync_contracts.dart';
+
+/// 按账本隔离的轻量支付方式仓储（仅渠道标签，不含余额与转账）。
+class PaymentMethodRepository {
+  const PaymentMethodRepository({
+    required this.db,
+    required this.idGenerator,
+    required this.clock,
+    required this.outboxWriter,
+  });
+
+  final AppDatabase db;
+  final IdGenerator idGenerator;
+  final AppClock clock;
+  final SyncOutboxWriter outboxWriter;
+
+  /// 响应式监听指定账本的支付方式列表。
+  Stream<List<PaymentMethodRow>> watchPaymentMethods({
+    required String accountBookId,
+    bool includeArchived = false,
+  }) {
+    final query = db.select(db.paymentMethods)
+      ..where((t) {
+        var predicate =
+            t.accountBookId.equals(accountBookId) & t.deletedAt.isNull();
+        if (!includeArchived) {
+          predicate = predicate & t.isArchived.equals(false);
+        }
+        return predicate;
+      })
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.isArchived),
+        (t) => OrderingTerm.asc(t.sortOrder),
+        (t) => OrderingTerm.asc(t.createdAt),
+      ]);
+    return query.watch();
+  }
+
+  /// 一次性查询指定账本的支付方式。
+  Future<List<PaymentMethodRow>> getPaymentMethods({
+    required String accountBookId,
+    bool includeArchived = true,
+  }) {
+    final query = db.select(db.paymentMethods)
+      ..where((t) {
+        var predicate =
+            t.accountBookId.equals(accountBookId) & t.deletedAt.isNull();
+        if (!includeArchived) {
+          predicate = predicate & t.isArchived.equals(false);
+        }
+        return predicate;
+      })
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.sortOrder),
+        (t) => OrderingTerm.asc(t.createdAt),
+      ]);
+    return query.get();
+  }
+
+  /// 界面层防重检查：判断同账本下是否已存在同名未删除支付方式。
+  Future<bool> hasDuplicateName({
+    required String accountBookId,
+    required String name,
+    String? excludeId,
+  }) async {
+    final trimmed = name.trim();
+    final rows = await getPaymentMethods(
+      accountBookId: accountBookId,
+      includeArchived: true,
+    );
+    return rows.any((p) => p.name.trim() == trimmed && p.id != excludeId);
+  }
+
+  /// 新增支付方式。
+  Future<PaymentMethodRow> createPaymentMethod({
+    required String accountBookId,
+    required String name,
+    required String iconKey,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('支付方式名称不能为空');
+    }
+
+    final existing = await getPaymentMethods(
+      accountBookId: accountBookId,
+      includeArchived: true,
+    );
+    final nextSort = existing.isEmpty
+        ? 0
+        : existing.map((p) => p.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
+    final now = clock.nowUtcMs();
+    final id = idGenerator.nextId();
+
+    await db.into(db.paymentMethods).insert(
+      PaymentMethodsCompanion.insert(
+        id: id,
+        accountBookId: accountBookId,
+        name: trimmed,
+        iconKey: iconKey,
+        sortOrder: Value(nextSort),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    await outboxWriter.recordIfCloud(
+      accountBookId: accountBookId,
+      entityType: 'payment_method',
+      entityId: id,
+      opType: SyncOpType.upsert,
+      payload: {
+        'id': id,
+        'name': trimmed,
+        'icon_key': iconKey,
+        'sort_order': nextSort,
+      },
+    );
+
+    return (db.select(
+      db.paymentMethods,
+    )..where((t) => t.id.equals(id))).getSingle();
+  }
+
+  /// 编辑支付方式名称与品牌色标键。
+  Future<void> updatePaymentMethod({
+    required String paymentMethodId,
+    required String name,
+    required String iconKey,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('支付方式名称不能为空');
+    }
+    final existing = await (db.select(
+      db.paymentMethods,
+    )..where((t) => t.id.equals(paymentMethodId))).getSingleOrNull();
+    if (existing == null) return;
+
+    final now = clock.nowUtcMs();
+    await (db.update(
+      db.paymentMethods,
+    )..where((t) => t.id.equals(paymentMethodId))).write(
+      PaymentMethodsCompanion(
+        name: Value(trimmed),
+        iconKey: Value(iconKey),
+        updatedAt: Value(now),
+      ),
+    );
+
+    await outboxWriter.recordIfCloud(
+      accountBookId: existing.accountBookId,
+      entityType: 'payment_method',
+      entityId: paymentMethodId,
+      opType: SyncOpType.upsert,
+      payload: {'id': paymentMethodId, 'name': trimmed, 'icon_key': iconKey},
+    );
+  }
+
+  /// 停用或重新启用支付方式。
+  Future<void> setArchived(String paymentMethodId, bool isArchived) async {
+    final existing = await (db.select(
+      db.paymentMethods,
+    )..where((t) => t.id.equals(paymentMethodId))).getSingleOrNull();
+    if (existing == null) return;
+
+    final now = clock.nowUtcMs();
+    await (db.update(
+      db.paymentMethods,
+    )..where((t) => t.id.equals(paymentMethodId))).write(
+      PaymentMethodsCompanion(
+        isArchived: Value(isArchived),
+        updatedAt: Value(now),
+      ),
+    );
+
+    await outboxWriter.recordIfCloud(
+      accountBookId: existing.accountBookId,
+      entityType: 'payment_method',
+      entityId: paymentMethodId,
+      opType: SyncOpType.upsert,
+      payload: {'id': paymentMethodId, 'is_archived': isArchived},
+    );
+  }
+
+  /// 软删除支付方式。
+  Future<void> softDeletePaymentMethod(String paymentMethodId) async {
+    final existing = await (db.select(
+      db.paymentMethods,
+    )..where((t) => t.id.equals(paymentMethodId))).getSingleOrNull();
+    if (existing == null) return;
+
+    final now = clock.nowUtcMs();
+    await (db.update(
+      db.paymentMethods,
+    )..where((t) => t.id.equals(paymentMethodId))).write(
+      PaymentMethodsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+
+    await outboxWriter.recordIfCloud(
+      accountBookId: existing.accountBookId,
+      entityType: 'payment_method',
+      entityId: paymentMethodId,
+      opType: SyncOpType.delete,
+      payload: {'id': paymentMethodId, 'deleted_at': now},
+    );
+  }
+
+  /// 批量调整支付方式排序。
+  Future<void> reorderPaymentMethods(List<String> orderedIds) async {
+    final now = clock.nowUtcMs();
+    await db.transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await (db.update(
+          db.paymentMethods,
+        )..where((t) => t.id.equals(orderedIds[i]))).write(
+          PaymentMethodsCompanion(sortOrder: Value(i), updatedAt: Value(now)),
+        );
+      }
+    });
+  }
+}

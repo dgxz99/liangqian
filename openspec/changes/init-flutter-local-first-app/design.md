@@ -10,7 +10,7 @@
 - 收口品牌 Logo 至海盐青瓷三件套（`logo-light.svg`、`logo-dark.svg`、`logo-mark.svg`），并在 Flutter 工程内无路径兼容问题地接入应用图标与界面品牌资源。
 - 构建高内聚、按功能分层的 `app/` Flutter Local-First 架构，以 Drift SQLite 作为唯一本地数据源，使统计、预算、搜索与导入全部在本地毫秒级闭环。
 - 完整落地与 `docs/架构与数据模型设计.md` 同构的 11 张客户端表及可替换同步边界（`SyncEngine` / `AuthGateway` / `SyncOutboxWriter`），确保第二批接入 `server/` 云同步与多人共享时零表结构推翻。
-- 高保真还原 `docs/UI与交互设计规范.md` 与 `docs/prototype/index.html` 的现代轻磨砂体验，同时严格遵守 `BackdropFilter` 性能护栏与全链条等宽数字规范。
+- 高保真还原 `docs/DESIGN.md`（v5 定稿，20 屏 + 8 套 iOS Glassic / Liquid Glass 主题矩阵）与 `docs/UI与交互设计规范.md` 的现代液态玻璃体验，同时严格遵守 `BackdropFilter` 性能护栏、外部图标解耦规范与全链条等宽数字规范。
 - 为核心领域逻辑（UUIDv7、算式求值、预算解析、LWW/软删除仓储、本地统计聚合、CSV 解析与 `dedup_hash` 去重/撤销）建立可重复执行的 Drift 内存库单元测试与关键页面 Widget 测试。
 
 **Non-Goals:**
@@ -53,17 +53,20 @@
 - **同步接缝**：所有写操作经由 Repository 层执行，并注入 `SyncOutboxRecorder` 与 `SyncEngine` 接口。第一批中所有新建账本默认 `sync_scope = 'local_only'`，仅当 `sync_scope == 'cloud'` 时才写入 `sync_outbox`（第一批默认注入 `NoopSyncEngine`，零网络调用）；第二批上线云登录后，只需替换为 `HttpSyncEngine` 并在认领本地账本时将 `sync_scope` 切换为 `'cloud'` 并批量入队 `sync_outbox` 即可无缝衔接。
 - **本地偏好**：活跃账本 `active_book_id`、外观主题（`theme_mode`、`accent_theme`）与本地用户资料（`nickname`、`bio`、`gender`）保存在 `shared_preferences`，不侵入业务同步表。
 
-### 4. 现代轻磨砂 UI 体系、性能护栏与现代高分高刷手机适配
+### 4. iOS Glassic 液态玻璃 UI 体系、性能护栏、图标解耦与高刷屏适配
 - **决策**：
-  - 定义自定义 `ThemeExtension<LiangqianThemeTokens>`，完整覆盖浅/深色画布 Mesh Glow 背景、半透明微透卡片表面色与 `1px` 高光描边、4 套强调色主题（默认 `teal` 海盐青瓷 `#0D9488`/`#2DD4BF`，及 `blue`、`amber`、`charcoal`）、8 组分类语义色板（`orange`/`blue`/`rose`/`emerald`/`violet`/`amber`/`teal`/`slate` 自动映射浅/深背景与前景）。
-  - 统一封装 `TabularText` / `MoneyText` 组件，强制 `fontFeatures: [FontFeature.tabularFigures()]`。
+  - 定义自定义 `ThemeExtension<LiangqianThemeTokens>`，1:1 对齐 `docs/DESIGN.md` 的 **4 套强调色 × 浅/深色 = 8 套完整主题矩阵**（默认海盐青瓷 `#0D9488`/`#2DD4BF`，及清爽蓝、柔和琥珀、极简炭黑），完整覆盖画布渐变与氛围微光（Ambient Mesh Glows）、对角镜面半透明玻璃卡（Specular Card）、折光边与左上内高光（Specular Rim）、悬浮底栏液态透镜、中央 `+` 玻璃球以及 8 组分类语义色板。
+  - **Brand Logo Invariant**：双钱叠透矢量 Logo（`app/assets/logo/logo-mark.svg`）在任意强调色与深浅模式下始终保留海盐青瓷 + 暖金原色，不随主题变色。
+  - 统一封装 `TabularMoneyText` 组件，强制 `fontFeatures: [FontFeature.tabularFigures()]`。
   - **现代高分屏（1.5K / 2K）与高刷屏（90Hz / 120Hz）性能护栏**：
-    1. `FrostedChromeContainer`（含 `ClipRRect + BackdropFilter`）：仅允许用于底部悬浮胶囊导航栏、底部弹出抽屉顶部容器与全屏灯箱操作条（保障 120Hz 高刷下 `8.3ms` 帧预算余量）。
-    2. `FrostedSurfaceCard`（无 `BackdropFilter`，仅半透明实色背景 + `1px` 细描边 + 轻阴影）：用于月度汇总卡、按日分组账单卡片、统计卡片与搜索结果列表。
-    3. 缩略图与详情画廊 `Image.file` 传入按显示尺寸与 `devicePixelRatio` 动态计算的 `cacheWidth`，避免 1.5K/2K 等高 DPI 屏幕滚动解码抖动；Android 端按需启用高刷新率模式并做好 Android 15 edge-to-edge 安全区适配。
+    1. `FrostedChromeContainer`（含 `ClipRRect + BackdropFilter`）：同屏严格收敛至 1~2 处静态/悬浮层——仅允许用于底部对称 3 项悬浮液态玻璃胶囊、顶部浮岛式现代 Toast、单层真毛玻璃底部抽屉（遵循 Anti-Stacking 规范：同屏最多 1 层底部抽屉，二级选择采用单抽屉内 `AnimatedSize` 原地切页 + `< 返回`）、极简确认弹窗与全屏灯箱操作条（保障 120Hz 高刷下 `8.3ms` 帧预算余量）。
+    2. `FrostedSurfaceCard`（无 `BackdropFilter`，仅对角半透明渐变表面 + 左上细高光折光边 + 轻主题色柔影）：用于一体化月度汇总卡（内嵌 `< YYYY年M月 ⌄ >`）、按日分组账单流水卡片、统计卡片、4 列分类网格与搜索结果列表。
+    3. 缩略图与详情画廊 `Image.file` 传入按显示尺寸与 `devicePixelRatio` 动态计算的 `cacheWidth`；Android 端在 `MainActivity.kt` 通过原生 `Display.Mode` 启用高刷新率（不依赖过时第三方插件）并做好 Android 15 edge-to-edge 安全区适配。
+  - **图标资产解耦（Icon Registry）**：系统通用控件图标使用 `forui` 线性图标；分类与支付方式图标统一经 `CategoryIconWidget(iconKey, colorKey, size)` 与 `PaymentIconWidget(iconKey, colorKey, size)` 渲染，优先加载 `app/assets/icons/categories/<iconKey>.svg` 与 `app/assets/icons/payments/<iconKey>.svg` 外部 SVG，缺失时优雅回退内置矢量图标，保障后续外部替换零布局改动。
 
-### 5. 极速记一笔纯 Dart 算式计算器与媒体本地压缩管线
+### 5. 极速记一笔纯 Dart 算式计算器、单行融合条与媒体本地压缩管线
 - **决策**：
+  - **极速记一笔布局**：对齐 `docs/DESIGN.md` v6——4 列大圆角语义色玻璃分类网格（末尾虚线框「管理」入口）、方案 A **48px 单行极简融合输入条**（左：支付方式轻玻璃胶囊 `max-width: 112px`，2~5 字如 `微信`/`招商信用卡` 完整展示；右：通透玻璃框内嵌 `备注...`、大号等宽实时金额与 `📷` 按钮，严禁金额上方叠加小灰字算式；点击 `备注...` 唤起系统输入法时，在键盘上方平滑展开轻玻璃输入浮条，含默认聚焦的 `备注` 主行、可选的 `商户 / 交易方（选填）` 辅行及本地 SQLite 高频最近商户快选胶囊，收起键盘后回显摘要至单行条），以及经典高频单手 **4×4 键盘**（`今天`/非今日短日期、`+`、`-`、`⌫`、`完成`/未求值时临时变为 `=`，取消低频「再记一笔」）。
   - **算式求值器**：独立纯 Dart 模块 `AmountExpressionEvaluator`，支持连续 `+` / `-` 运算、小数点后最多 2 位限制、防重复运算符与安全退格；内部全部转为整数分运算（先按字符串解析为整数分再做加减），彻底消除二进制浮点误差（如 `0.1 + 0.2 = 0.30`）。
   - **本地图片管线**：抽象 `LocalMediaService`（位于 `lib/services/`）：
     - 选图：使用 `image_picker` 支持移动端相册与相机选图；账单 CSV 文件选择使用 `file_picker`。

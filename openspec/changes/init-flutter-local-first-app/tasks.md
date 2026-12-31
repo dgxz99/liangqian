@@ -4,7 +4,7 @@
 
 - [x] 1.1 删除仓库根目录 `assets/logo/` 下 6 个多余候选文件（`logo-pine-{light,dark,mark}.svg` 与 `logo-teal-white-{light,dark,mark}.svg`），仅保留海盐青瓷三件套（`logo-light.svg`、`logo-dark.svg`、`logo-mark.svg`），并通过 `ls assets/logo/` 与校验 `README.md`、`docs/UI与交互设计规范.md` 中所有 Logo 链接存在且有效来验证
 - [x] 1.2 移除 `app/.gitkeep`，在 `app/` 下基于本机 FVM `stable`（Flutter 3.50.4 / Dart 3.14.4）执行 `fvm flutter create --platforms=android,ios` 初始化移动端工程并写入 `.fvmrc` 固定 `stable`，建立常规 Flutter 分层目录（`lib/theme/`、`lib/models/`、`lib/data/{database,repositories,sync}/`、`lib/providers/`、`lib/utils/`、`lib/services/`、`lib/widgets/`、`lib/pages/`），验证仅生成 `android/` 与 `ios/` 平台目录且 `fvm flutter --version` 指向 3.50.4
-- [x] 1.3 配置 `app/pubspec.yaml` 核心依赖（`drift`、`sqlite3_flutter_libs`、`path_provider`、`path`、`flutter_riverpod`、`shared_preferences`、`flutter_svg`、`uuid`、`crypto`、`csv`、`image_picker`、`flutter_image_compress`、`file_picker`、`flutter_displaymode` 及 `build_runner`、`drift_dev`、`flutter_lints`），复制海盐青瓷三件套至 `app/assets/logo/` 并生成 Android（含 `xxxhdpi` 与自适应图标）与 iOS 启动图标，验证 `fvm flutter pub get` 成功且 `app/assets/logo/` 与根目录 `assets/logo/` 三文件 SHA-256 一致
+- [x] 1.3 配置 `app/pubspec.yaml` 核心依赖（`drift`、`sqlite3_flutter_libs`、`path_provider`、`path`、`flutter_riverpod`、`shared_preferences`、`flutter_svg`、`uuid`、`crypto`、`csv`、`image_picker`、`flutter_image_compress`、`file_picker` 及 `build_runner`、`drift_dev`、`flutter_lints`，Android 高刷改由原生 `MainActivity.kt` 直接实现），复制海盐青瓷三件套至 `app/assets/logo/` 并生成 Android（含 `xxxhdpi` 与自适应图标）与 iOS 启动图标，验证 `fvm flutter pub get` 成功且 `app/assets/logo/` 与根目录 `assets/logo/` 三文件 SHA-256 一致
 
 ## 2. Local-First Drift 数据层、种子数据与同步接口边界
 
@@ -12,24 +12,24 @@
 - [x] 2.2 在 `app/lib/data/database/` 定义完整 11 张 Drift SQLite 表（`account_books`、`categories`、`payment_methods`、`bills`、`budgets`、`import_batches`、`media_assets`、`bill_attachments`、`sync_outbox`、`sync_cursors`、`local_book_members`）、核心复合索引与 `budgets(account_book_id, budget_scope_key)` 唯一约束（名称列不建硬唯一索引），运行 `fvm dart run build_runner build --delete-conflicting-outputs` 验证代码生成成功且零告警
 - [x] 2.3 在 `app/lib/data/sync/` 与 `app/lib/services/` 定义第二批云同步抽象接口（`SyncEngine`、`NoopLocalSyncEngine`、`SyncOutboxWriter`、`AuthGateway`）以及设备本地偏好服务（`active_book_id`、外观主题与本地个人资料），并实现首次冷启动自动初始化默认 `local_only` 账本及默认分类/支付方式种子逻辑，使用内存 SQLite 单元测试验证断网首次初始化幂等性与 `local_only` 写入不产生无用网络调用
 
-## 3. 现代轻磨砂主题系统、导航壳与「我的」个人中心
+## 3. iOS Glassic 液态玻璃主题系统、解耦图标注册表、导航壳与「我的」个人中心
 
-- [ ] 3.1 在 `app/lib/theme/` 实现 `LiangqianThemeTokens` 主题扩展与 4 套强调色矩阵（默认海盐青瓷 `#0D9488`/`#2DD4BF`、清爽蓝、柔和琥珀、极简炭黑）、浅/深色及跟随系统模式、8 组分类语义色板映射与强制等宽数字（`FontFeature.tabularFigures()`）文本组件，编写单元测试验证 4 套强调色 × 浅/深色及 8 组 `color_key` Token 映射正确
-- [ ] 3.2 在 `app/lib/widgets/` 实现面向现代高分高刷手机（1.5K/2K、90Hz/120Hz）性能护栏的轻磨砂组件：`FrostedChromeContainer`（含 `BackdropFilter`，仅限底栏/抽屉/灯箱操作条）、`FrostedSurfaceCard`（半透明表面 + 1px 高光描边，无 `BackdropFilter`）与 `TabularMoneyText`，并在 `app/lib/app.dart` 中启用 Android 高刷支持与 edge-to-edge 安全区适配，编写 Widget 测试验证列表卡片组件不包含 `BackdropFilter`、悬浮底栏包含 `BackdropFilter` 且 360dp 窄屏视口无溢出
-- [ ] 3.3 在 `app/lib/pages/shell/`、`app/lib/pages/profile/` 与 `app/lib/providers/` 实现主导航壳（顶栏左账本胶囊、右搜索与头像按钮，对称 3 项悬浮底栏 `明细 | + | 统计`，日常零同步状态噪点）与「我的」个人中心（本地昵称/简介/性别编辑持久化、品牌 Logo 浅深自适应展示、外观主题实时切换及各管理/导入入口，无无效云登录或敬请期待占位），编写 Widget 测试验证底栏切换、主题切换持久化与零同步噪点
+- [x] 3.1 在 `app/lib/theme/` 与 `app/lib/widgets/` 实现 1:1 对齐 `docs/DESIGN.md` 的 `LiangqianThemeTokens` 8 套主题矩阵（4 套强调色：默认海盐青瓷 `#0D9488`/`#2DD4BF`、清爽蓝、柔和琥珀、极简炭黑 × 浅/深色及跟随系统模式，含氛围微光画布、镜面玻璃卡、折光高光边、悬浮底栏透镜、中央 `+` 玻璃球与 8 组分类语义色板）、品牌双钱 Logo 跨主题原色保护，以及外部 SVG 解耦图标注册表（`CategoryIconWidget` / `PaymentIconWidget`，预留 `app/assets/icons/{categories,payments}/`），编写单元测试验证 8 套主题矩阵、8 组 `color_key` 映射与图标解析回退正确
+- [x] 3.2 在 `app/lib/widgets/` 实现面向现代高分高刷手机（1.5K/2K、90Hz/120Hz）性能护栏的液态玻璃组件：`FrostedChromeContainer`（含 `BackdropFilter`，同屏严格收敛至底栏/单层抽屉/浮岛 Toast/确认弹窗/灯箱）、`FrostedSurfaceCard`（对角微透渐变 + 左上折光高光边，无 `BackdropFilter`）、顶部浮岛式现代 Toast（支持撤销按钮）、单层真毛玻璃双列年月滚轮抽屉、极简确认弹窗与 `TabularMoneyText`，并在 `MainActivity.kt` / `app/lib/app.dart` 中启用原生 Android 高刷支持与 edge-to-edge 安全区适配，编写 Widget 测试验证列表卡片不包含 `BackdropFilter`、悬浮底栏包含 `BackdropFilter` 且 360dp 窄屏无溢出
+- [x] 3.3 在 `app/lib/pages/shell/`、`app/lib/pages/profile/` 与 `app/lib/providers/` 实现主导航壳（顶栏左账本胶囊含品牌双钱微标/自定义封面、右搜索与头像圆钮，对称 3 项悬浮液态透镜底栏 `明细 | + | 统计`，一体化月度汇总玻璃卡内嵌 `< YYYY年M月 ⌄ >`，日常零同步噪点）与「我的」个人中心（极简顶部资料卡跳转独立个人资料编辑页、无冗余说明卡与行副标题、分组入口含「账本管理 / 分类管理 / 支付方式 / 导入导出」与「外观与主题 / 关于两钱」、点击外观弹出极简真毛玻璃「外观与主题」抽屉实时整屏切换且不附冗余预算条），编写 Widget 测试验证底栏切换、主题切换持久化、行尾右对齐、资料编辑与零同步噪点
 
-## 4. 账本管理、默认/覆盖预算与分类/支付方式配置
+## 4. 账本管理、默认/覆盖预算与分类/支付方式半屏抽屉配置
 
-- [ ] 4.1 在 `app/lib/data/repositories/` 实现 `BookRepository`、`CategoryRepository`、`PaymentMethodRepository` 与 `BudgetRepository`（含 LWW `updated_at` 维护、`deleted_at` 软删除、`is_archived` 停用、`budgets` 按 `(account_book_id, budget_scope_key)` Upsert 合并及新建账本三选一初始化：场景模板 / 复制已有账本 / 空白账本），编写内存 Drift 单元测试验证三选一初始化、唯一账本删除保护、归档与软删除过滤、以及月度覆盖预算优先于默认预算的解析逻辑
-- [ ] 4.2 在 `app/lib/pages/books/` 实现顶栏账本快切抽屉、账本管理页与新建/编辑账本流（支持场景模板、复制已有账本、空白账本三选一及删除保护提示），编写 Widget 测试验证新建账本、切换活跃账本与删除非唯一账本自动回退
-- [ ] 4.3 在 `app/lib/pages/config/` 实现按账本隔离的分类管理页（支出/收入分组、增改、图标与 8 组 `color_key` 选择、排序、停用/重新启用、UI 层重名提醒）、支付方式管理页（品牌色标、增改、排序、停用/启用）与预算设置抽屉（设为默认每月预算 / 仅覆盖本月 / 清除预算），编写 Widget 测试验证停用与预算更新在界面实时生效
+- [x] 4.1 在 `app/lib/data/repositories/` 实现 `BookRepository`、`CategoryRepository`、`PaymentMethodRepository` 与 `BudgetRepository`（含 LWW `updated_at` 维护、`deleted_at` 软删除、`is_archived` 停用、`budgets` 按 `(account_book_id, budget_scope_key)` Upsert 合并及新建账本三选一初始化：场景模板 / 复制已有账本 / 空白账本），编写内存 Drift 单元测试验证三选一初始化、唯一账本删除保护、归档与软删除过滤、以及月度覆盖预算优先于默认预算的解析逻辑
+- [x] 4.2 在 `app/lib/pages/books/` 与 `app/lib/services/book_cover_service.dart` 实现顶栏账本快切玻璃抽屉、账本管理页与对齐 `DESIGN.md` v6 第 21 屏及 Anti-Stacking 规范的新建/编辑账本真毛玻璃抽屉（左侧 48×48 封面预览带画笔微标，点击在**同抽屉内原地平滑切页**至带 `< 返回` 的 5×3 纯图标 + 底部「相册选择 | 拍照」子视图、单行 8 组纯色封面圆点、克制名称校验、个人/共享账本显式二选一、场景模板 2×2 玻璃卡/复制已有/空白账本三选一及删除保护弹窗），编写 Widget 测试验证单抽屉原地切页选封面、新建账本、切换活跃账本与删除非唯一账本自动回退
+- [x] 4.3 在 `app/lib/pages/config/` 实现按账本隔离的分类管理页与新建/编辑半屏真毛玻璃抽屉（实时预览块、名称输入、8 组 `color_key` 圆点板、5 列纯图标网格不堆文字、拖拽排序、停用/重新启用、UI 层重名提醒）、支付方式管理页与新建/编辑半屏真毛玻璃抽屉（含 8 色板、5 列纯图标网格、设为默认支付方式开关、排序与停用/启用）与单层真毛玻璃预算设置抽屉（设为默认每月预算 / 仅覆盖本月 / 清除预算），编写 Widget 测试验证停用、默认支付方式与预算更新在界面实时生效
 
 ## 5. 明细首页、极速记一笔与账单图片三层展示
 
 - [ ] 5.1 在 `app/lib/utils/amount_expression_evaluator.dart` 实现纯整数分加减算式求值器（支持连续 `+`/`-`、小数点后最多 2 位、退格与非法/零值拦截），并编写单元测试覆盖小数精度（如 `0.1+0.2`）、连续运算、尾随运算符与边界异常
 - [ ] 5.2 在 `app/lib/services/local_media_service.dart` 与 `app/lib/data/repositories/bill_repository.dart` 实现移动端本地选图与压缩落盘服务（`image_picker` + `flutter_image_compress` 限长边 1600px、计算 `sha256`/尺寸/宽高写入沙盒并落库 `media_assets` & `bill_attachments`）以及 `BillRepository`（新增/编辑/软删除/撤销恢复/按月流式查询），编写内存库单元测试验证账单 CRUD、软删除撤销还原与多图关联持久化
-- [ ] 5.3 在 `app/lib/pages/ledger/` 实现明细首页（任意切月、月度汇总卡含总支出/总收入/月结余与内嵌预算进度条 80% 预警/超支警示、按本地自然日降序分组及当日小计、副行极轻 `图N` 角标、半屏账单详情抽屉含 `1:1` 居中裁切且带 `cacheWidth` 解码优化的横向图片画廊与原比例全屏缩放灯箱、左滑快捷删除与 3 秒撤销轻提示），编写 Widget 测试验证月汇总重算、左滑删除撤销与详情抽屉展示
-- [ ] 5.4 在 `app/lib/pages/entry/` 实现「记一笔」全屏页（`支出/收入` 切换、顶栏临时换账本、5 列扁平分类网格含末尾管理快捷入口、无图零占位图片缩略图条、实时算式金额栏、日期+月历时间抽屉、带色标支付方式抽屉、备注框与编辑态有值才展示的商户框、4×4 计算器键盘与 `再记一笔`/`完成` 双提交键），编写 Widget 测试验证算式录入保存与「再记一笔」连记重置行为
+- [ ] 5.3 在 `app/lib/pages/ledger/` 实现明细首页（一体化月度汇总玻璃卡内嵌 `< YYYY年M月 ⌄ >` 与预算徽章、80% 预警/超支警示进度条、按本地自然日降序分组及当日小计、副行短支付名+备注单行弹性截断防溢出与极轻 `图N` 角标、半屏真毛玻璃账单详情抽屉含 `1:1` 居中裁切且带 `cacheWidth` 解码优化的横向图片画廊与原比例全屏缩放灯箱、左滑快捷删除与 3 秒顶部浮岛撤销 Toast），编写 Widget 测试验证月汇总重算、左滑删除撤销与详情抽屉展示
+- [ ] 5.4 在 `app/lib/pages/entry/` 实现「记一笔」全屏页（`支出/收入` 切换、顶栏临时换账本、4 列大圆角语义色玻璃分类网格含末尾虚线框管理快捷入口、无图零占位图片缩略图条、48px 方案 A 单行融合输入条含 2~5 字完整支付胶囊 + 备注/实时大号等宽金额无小灰字算式 + `📷` 按钮，点击备注唤起输入法时平滑展开含「备注」主行、「商户/交易方（选填）」辅行与本地高频最近商户快选胶囊的轻玻璃输入浮条、经典单手 4×4 键盘含 `今天`/短日期、`+`/`-`、`⌫`、`完成`/`=` 动态切换、日期时间与带色标支付方式玻璃抽屉），编写 Widget 测试验证算式录入求值保存、展开填写备注与选填商户、日期切换与编辑回填行为
 
 ## 6. 本地实时统计图表与多条件搜索
 

@@ -2,15 +2,15 @@
 
 ## Purpose
 
-定义明细首页的月度流水浏览、汇总与预算进度交互、极速记一笔（5 列分类、算式键盘、双提交键）以及账单通用图片附件的本地压缩与三层展示行为。
+定义明细首页的一体化月度汇总与按日分组流水浏览、极速记一笔（4 列玻璃分类、48px 方案 A 单行融合条、经典单手 4×4 键盘）以及账单通用图片附件的本地压缩与三层展示行为。
 
 ## ADDED Requirements
 
-### Requirement: 明细首页月度汇总、预算条与按日分组流水
-The client application SHALL render the ledger home view for the active book and selected month (`YYYY-MM`), displaying month navigation arrows, a monthly summary card (total expense, total income, net balance, embedded clickable budget progress bar with 80% warning and >100% over-budget states), and bills grouped descending by local calendar day with per-day expense/income subtotals.
+### Requirement: 明细首页一体化月度汇总、预算条与按日分组流水
+The client application SHALL render the ledger home view for the active book and selected month (`YYYY-MM`), displaying an integrated monthly summary glass card with embedded `< YYYY年M月 ⌄ >` navigation and budget status badge, total expense, total income, net balance, clickable budget progress bar, and bills grouped descending by local calendar day with overflow-safe single-line subtitles.
 
 #### Scenario: 切换月份实时重算汇总与流水
-- **WHEN** 用户点击月份栏左/右箭头切换到上一月或下一月
+- **WHEN** 用户点击汇总卡顶部内嵌月份左/右箭头，或点击年月打开单层真毛玻璃双列滚轮抽屉切换到目标月份
 - **THEN** 明细首页立即基于本地数据库查询该月账单，更新本月支出、本月收入、本月结余、有效预算进度条与按日分组流水列表
 
 #### Scenario: 预算进度条预警与超支态
@@ -28,20 +28,20 @@ The client application SHALL open a half-screen detail bottom sheet when tapping
 - **WHEN** 用户在半屏详情抽屉点击「编辑」
 - **THEN** 客户端以编辑态打开「记一笔」页并回填原账单的收支类型、分类、金额、时间、支付方式、备注、商户（若原账单包含 `merchant` 时展示）与已关联图片
 
-### Requirement: 极速记一笔页与实时加减算式计算器
-The client application SHALL provide a fast bill-entry page featuring an `expense`/`income` toggle, temporary book switcher in the header, a 5-column flat category grid (with a trailing management shortcut), a real-time `+`/`-` expression calculator keypad, date/time and payment-method picker bottom sheets, a remark input, and dual submit buttons (`再记一笔` and `完成`).
+### Requirement: 极速记一笔页、单行融合输入条与经典单手 4×4 算式键盘
+The client application SHALL provide a fast bill-entry page featuring an `expense`/`income` toggle, temporary book switcher, a 4-column semantic glass category grid, a 48px single-line fusion input bar above the keypad (payment pill, remark, large tabular real-time amount without formula subtext, camera button), and a classic one-handed 4×4 keypad (`今天`/date, `+`, `-`, `⌫`, `完成`/`=`).
 
 #### Scenario: 使用算式键盘连续计算并保存
-- **WHEN** 用户在记一笔页输入算式 `18.5+24-2.5`，选择分类与支付方式后点击「完成」
-- **THEN** 金额栏实时展示算式与求值结果 `40.00`，点击「完成」后以整数分 `4000` 写入本地 `bills` 表并关闭记一笔页返回明细首页
+- **WHEN** 用户在记一笔页输入算式 `18.5+24-2.5`，点击 `=` 求值或直接点击「完成」保存
+- **THEN** 金额栏实时求值展示等宽结果 `¥40.00`（不叠加小灰字算式），点击「完成」后以整数分 `4000` 写入本地 `bills` 表并关闭记一笔页返回明细首页
 
-#### Scenario: 使用「再记一笔」连续记账
-- **WHEN** 用户填完一笔有效账单并点击「再记一笔」
-- **THEN** 当前账单立即落库并给出轻提示，页面保持打开且金额、备注与已选图片清空重置，便于立即录入下一笔
+#### Scenario: 点击日期键选择记账时间
+- **WHEN** 用户点击 4×4 键盘右上角「今天」键并选择非今日日期或调整时刻
+- **THEN** 按钮文案动态更新为简短月日（如 `12/28`），保存时以所选本地时刻转换为 UTC 毫秒落库
 
-#### Scenario: 手动记账默认隐藏商户输入框
-- **WHEN** 用户新建一笔手动账单
-- **THEN** 界面不展示强制填写的商户框以保持极简输入，仅当编辑包含 `merchant` 值的账单时展示可编辑的商户字段
+#### Scenario: 展开输入法填写备注与选填商户（含最近高频商户快选）
+- **WHEN** 用户点击记一笔单行融合条中的「备注...」唤起系统输入法
+- **THEN** 系统键盘上方平滑展开轻玻璃输入浮条，包含默认聚焦的「备注」主行、可选的「商户 / 交易方（选填）」辅行及本地高频最近商户快选胶囊；默认不展开时不占 2 秒速记空间，填写并收起后摘要回显至单行条，保存后首页第一行展示 `分类 · 商户`、第二行展示 `支付方式 · 备注`
 
 ### Requirement: 账单图片附件本地压缩与三层展示策略
 The client application SHALL support attaching multiple general images (such as meal photos, lifestyle shots, or receipts) to a bill by compressing and caching them into app-local sandbox storage as `media_assets` (`usage_type = 'bill_attachment'`, `upload_status = 'pending'`) linked via `bill_attachments`, and MUST render them across three tiers without inflating list row height.

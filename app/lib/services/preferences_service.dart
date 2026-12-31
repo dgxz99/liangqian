@@ -2,10 +2,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/enums.dart';
 
-/// 设备本地偏好持久化服务（当前活跃账本、外观主题、本地个人资料）。
+/// 设备本地偏好持久化服务（当前活跃账本、外观主题、本地个人资料与按账本默认支付方式）。
 ///
-/// 按 ADR-003 约定，活跃账本与外观主题属于设备本地状态，不放入同步业务表中，
-/// 避免多设备切换账本相互覆盖。
+/// 按 ADR-003 约定，活跃账本、外观主题与默认支付方式属于设备本地偏好，
+/// 不侵入业务同步表，避免多设备切换产生冲突。
 class PreferencesService {
   PreferencesService(this._prefs);
 
@@ -15,6 +15,7 @@ class PreferencesService {
   static const _kProfileNickname = 'lq_profile_nickname';
   static const _kProfileBio = 'lq_profile_bio';
   static const _kProfileGender = 'lq_profile_gender';
+  static const _kDefaultPaymentPrefix = 'lq_default_pm_';
 
   final SharedPreferences _prefs;
 
@@ -58,5 +59,22 @@ class PreferencesService {
     await _prefs.setString(_kProfileNickname, profile.nickname);
     await _prefs.setString(_kProfileBio, profile.bio);
     await _prefs.setString(_kProfileGender, profile.gender.key);
+  }
+
+  /// 读取指定账本的默认支付方式 ID（未设置返回 `null`）。
+  String? getDefaultPaymentMethodId(String bookId) =>
+      _prefs.getString('$_kDefaultPaymentPrefix$bookId');
+
+  /// 持久化指定账本的默认支付方式 ID；传 `null` 表示清除默认标记。
+  Future<void> setDefaultPaymentMethodId(
+    String bookId,
+    String? paymentMethodId,
+  ) async {
+    final key = '$_kDefaultPaymentPrefix$bookId';
+    if (paymentMethodId == null) {
+      await _prefs.remove(key);
+    } else {
+      await _prefs.setString(key, paymentMethodId);
+    }
   }
 }
