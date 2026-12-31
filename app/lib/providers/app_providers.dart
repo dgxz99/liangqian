@@ -2,15 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database/app_database.dart';
+import '../data/repositories/analytics_search_repository.dart';
 import '../data/repositories/bill_repository.dart';
 import '../data/repositories/book_repository.dart';
 import '../data/repositories/budget_repository.dart';
 import '../data/repositories/category_repository.dart';
+import '../data/repositories/import_repository.dart';
 import '../data/repositories/payment_method_repository.dart';
 import '../data/sync/sync_contracts.dart';
+import '../models/analytics_models.dart';
 import '../models/bill_models.dart';
 import '../models/budget_models.dart';
 import '../models/enums.dart';
+import '../services/bill_export_service.dart';
 import '../services/book_cover_service.dart';
 import '../services/local_bootstrap_service.dart';
 import '../services/local_media_service.dart';
@@ -132,6 +136,26 @@ final localMediaServiceProvider = Provider<LocalMediaService>(
 /// 核心账单仓储 Provider。
 final billRepositoryProvider = Provider<BillRepository>(
   (ref) => BillRepository(
+    db: ref.watch(databaseProvider),
+    idGenerator: ref.watch(idGeneratorProvider),
+    clock: ref.watch(clockProvider),
+    outboxWriter: ref.watch(syncOutboxWriterProvider),
+  ),
+);
+
+/// 本地实时统计与多条件搜索仓储 Provider。
+final analyticsSearchRepositoryProvider = Provider<AnalyticsSearchRepository>(
+  (ref) => AnalyticsSearchRepository(db: ref.watch(databaseProvider)),
+);
+
+/// 本地账单导出服务 Provider（原生支持 `.xlsx` 与 UTF-8 BOM `.csv`）。
+final billExportServiceProvider = Provider<BillExportService>(
+  (ref) => const BillExportService(),
+);
+
+/// 第三方账单两阶段导入与整批撤销仓储 Provider。
+final importRepositoryProvider = Provider<ImportRepository>(
+  (ref) => ImportRepository(
     db: ref.watch(databaseProvider),
     idGenerator: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),
@@ -359,3 +383,74 @@ final recentMerchantsProvider = FutureProvider.family<List<String>, String>((
       .watch(billRepositoryProvider)
       .getRecentMerchants(accountBookId: bookId);
 });
+
+/// 统计页实时聚合查询参数。
+typedef AnalyticsQueryArgs = ({
+  String bookId,
+  AnalyticsPeriod period,
+  int year,
+  int month,
+  TransactionType type,
+});
+
+final analyticsSummaryProvider =
+    StreamProvider.family<AnalyticsSummary, AnalyticsQueryArgs>((ref, args) {
+      return ref
+          .watch(analyticsSearchRepositoryProvider)
+          .watchAnalytics(
+            accountBookId: args.bookId,
+            period: args.period,
+            year: args.year,
+            month: args.month,
+            type: args.type,
+          );
+    });
+
+/// 统计分类下钻查询参数。
+typedef CategoryDrilldownArgs = ({
+  String bookId,
+  AnalyticsPeriod period,
+  int year,
+  int month,
+  TransactionType type,
+  String? categoryId,
+});
+
+final categoryDrilldownProvider =
+    StreamProvider.family<List<BillListItem>, CategoryDrilldownArgs>((
+      ref,
+      args,
+    ) {
+      return ref
+          .watch(analyticsSearchRepositoryProvider)
+          .watchCategoryDrilldown(
+            accountBookId: args.bookId,
+            period: args.period,
+            year: args.year,
+            month: args.month,
+            type: args.type,
+            categoryId: args.categoryId,
+          );
+    });
+
+/// 多条件本地搜索查询参数。
+typedef BillSearchArgs = ({String bookId, SearchFilter filter});
+
+final billSearchProvider =
+    StreamProvider.family<SearchResultSummary, BillSearchArgs>((ref, args) {
+      return ref
+          .watch(analyticsSearchRepositoryProvider)
+          .watchSearch(accountBookId: args.bookId, filter: args.filter);
+    });
+
+/// 指定账本的第三方导入批次历史流。
+final importBatchesProvider =
+    StreamProvider.family<List<ImportBatchRow>, String>((ref, bookId) {
+      return ref.watch(importRepositoryProvider).watchImportBatches(bookId);
+    });
+
+/// 全账本第三方导入批次历史流（供「导入记录」独立二级全屏页按月分组展示）。
+final allImportBatchesProvider =
+    StreamProvider<List<({ImportBatchRow batch, String bookName})>>((ref) {
+      return ref.watch(importRepositoryProvider).watchAllImportBatches();
+    });

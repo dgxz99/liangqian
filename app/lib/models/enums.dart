@@ -48,9 +48,9 @@ enum SyncScope {
 /// 账单录入来源枚举（与数据库 `bills.source` 对齐）。
 enum BillSource {
   manual('manual', '手动记账'),
-  importXiaomi('import_xiaomi', '小米钱包导入'),
-  importShark('import_shark', '鲨鱼记账导入'),
-  importGeneric('import_generic', '通用 CSV 导入'),
+  importXiaomi('import_xiaomi', '小米钱包'),
+  importShark('import_shark', '鲨鱼记账'),
+  importGeneric('import_generic', '通用表格'),
   autoCapture('auto_capture', '自动记账'),
   ocr('ocr', '识图记账');
 

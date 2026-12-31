@@ -7,10 +7,12 @@ import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
+import '../analytics/analytics_page.dart';
 import '../books/book_switcher_sheet.dart';
 import '../entry/quick_entry_page.dart';
 import '../ledger/ledger_home_page.dart';
 import '../profile/profile_page.dart';
+import '../search/search_page.dart';
 
 /// 两钱主导航壳（对齐 `docs/DESIGN.md` 第 01/15/18~20 屏）：
 /// - 顶栏：左侧账本胶囊（品牌双钱微标/自定义封面 + 账本名 + 下拉箭头），右侧搜索圆钮与头像圆钮；日常零同步状态噪点。
@@ -53,10 +55,8 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
       widget.onOpenSearch!();
       return;
     }
-    showGlassToast(
-      context,
-      message: '本地搜索页将在第 4 批接入',
-      icon: FLucideIcons.search,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SearchPage()),
     );
   }
 
@@ -100,7 +100,10 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
                                   _handleQuickEntry(editingBill: detail),
                             ),
                         widget.analyticsTabBuilder?.call(context) ??
-                            const _AnalyticsOverviewPlaceholder(),
+                            AnalyticsPage(
+                              onEditBill: (detail) =>
+                                  _handleQuickEntry(editingBill: detail),
+                            ),
                       ],
                     ),
                   ),
@@ -200,14 +203,18 @@ class _TopChromeBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           // 右侧搜索玻璃圆钮
-          FrostedSurfaceCard(
-            borderRadius: 999,
-            padding: const EdgeInsets.all(9.5),
-            onTap: onTapSearch,
-            child: Icon(
-              FLucideIcons.search,
-              size: 18,
-              color: tokens.textPrimary,
+          Semantics(
+            label: '搜索',
+            button: true,
+            child: FrostedSurfaceCard(
+              borderRadius: 999,
+              padding: const EdgeInsets.all(9.5),
+              onTap: onTapSearch,
+              child: Icon(
+                FLucideIcons.search,
+                size: 18,
+                color: tokens.textPrimary,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -389,51 +396,6 @@ class _LiquidNavTab extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _AnalyticsOverviewPlaceholder extends StatelessWidget {
-  const _AnalyticsOverviewPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.lqTokens;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 114),
-      children: [
-        FrostedSurfaceCard(
-          borderRadius: 24,
-          padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: tokens.accentSoft,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  FLucideIcons.pieChart,
-                  size: 28,
-                  color: tokens.accent,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '本地统计',
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: tokens.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

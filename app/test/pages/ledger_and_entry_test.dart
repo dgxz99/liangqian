@@ -114,8 +114,16 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
-    // 6. 左滑快捷删除账单并点击顶部浮岛「撤销」恢复
-    await tester.drag(find.text('餐饮 · 瑞幸咖啡'), const Offset(-320, 0));
+    // 6. 左滑展开并停留露出右侧「删除」按钮（仅左滑不直接删除），点击「删除」后执行软删除并可点击顶部浮岛「撤销」恢复
+    await tester.drag(find.text('餐饮 · 瑞幸咖啡'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    // 仅左滑不会直接删除，账单仍在且右侧删除按钮保持展开可见
+    expect(find.text('餐饮 · 瑞幸咖啡'), findsOneWidget);
+    expect(find.text('删除'), findsOneWidget);
+    expect(find.text('已删除账单'), findsNothing);
+
+    // 点击露出的「删除」按钮才真正执行软删除
+    await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
     expect(find.text('已删除账单'), findsOneWidget);
     expect(find.text('本月暂无账单'), findsOneWidget);
@@ -125,9 +133,7 @@ void main() {
     expect(find.text('餐饮 · 瑞幸咖啡'), findsOneWidget);
   });
 
-  testWidgets('一体化日期时间单抽屉原地切页（月历/年月/24h时刻）与预算超支 999%+ 封顶保护', (
-    tester,
-  ) async {
+  testWidgets('一体化日期时间单抽屉原地切页（月历/年月/24h时刻）与预算超支 999%+ 封顶保护', (tester) async {
     final container = await _createTestContainer();
     addTearDown(container.dispose);
 
@@ -181,9 +187,11 @@ void main() {
     expect(find.byType(FrostedChromeContainer), findsOneWidget);
 
     // 3. 点击底部 24h 时刻胶囊原地切页至双列时/分滚轮（无嵌套抽屉）
-    await tester.tap(find.byIcon(Icons.access_time).hitTestable().evaluate().isNotEmpty
-        ? find.byIcon(Icons.access_time)
-        : find.textContaining(':').first);
+    await tester.tap(
+      find.byIcon(Icons.access_time).hitTestable().evaluate().isNotEmpty
+          ? find.byIcon(Icons.access_time)
+          : find.textContaining(':').first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('选择时刻'), findsOneWidget);
     expect(find.text('返回月历'), findsOneWidget);

@@ -20,14 +20,27 @@ import 'bill_detail_sheet.dart';
 /// - 按本地自然日降序分组流水卡片（严格零 `BackdropFilter`）：
 ///   首行 `分类 · 商户` + 极轻 `图N` 角标；副行短支付方式 + 弹性单行省略备注防溢出；
 /// - 左滑快捷删除 + 3 秒顶部浮岛式撤销 Toast；点击任意流水弹出半屏真毛玻璃详情抽屉。
-class LedgerHomePage extends ConsumerWidget {
+class LedgerHomePage extends ConsumerStatefulWidget {
   const LedgerHomePage({super.key, required this.onEditBill});
 
   /// 从半屏详情抽屉点击「编辑」后打开编辑态「记一笔」页的回调。
   final ValueChanged<BillDetailData> onEditBill;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LedgerHomePage> createState() => _LedgerHomePageState();
+}
+
+class _LedgerHomePageState extends ConsumerState<LedgerHomePage> {
+  String? _openSwipeBillId;
+
+  void _closeAnySwipe() {
+    if (_openSwipeBillId != null) {
+      setState(() => _openSwipeBillId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tokens = context.lqTokens;
     final book = ref.watch(activeBookProvider);
     final monthKey = ref.watch(selectedMonthProvider);
@@ -64,85 +77,121 @@ class LedgerHomePage extends ConsumerWidget {
           dayGroups: const [],
         );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 114),
-      children: [
-        // 1. 一体化月度汇总玻璃卡
-        _MonthlySummaryGlassCard(
-          monthKey: monthKey,
-          summary: summary,
-          budget: budget,
-          onPrevMonth: () => ref.read(selectedMonthProvider.notifier).shift(-1),
-          onNextMonth: () => ref.read(selectedMonthProvider.notifier).shift(1),
-          onTapMonthPicker: () async {
-            final picked = await showYearMonthPickerSheet(
-              context: context,
-              initialMonthKey: monthKey,
-            );
-            if (picked != null) {
-              ref.read(selectedMonthProvider.notifier).setMonth(picked);
-            }
-          },
-          onTapBudget: book == null
-              ? null
-              : () => showBudgetSettingSheet(
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (_) {
+        _closeAnySwipe();
+        return false;
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: _closeAnySwipe,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 114),
+          children: [
+            // 1. 一体化月度汇总玻璃卡
+            _MonthlySummaryGlassCard(
+              monthKey: monthKey,
+              summary: summary,
+              budget: budget,
+              onPrevMonth: () {
+                _closeAnySwipe();
+                ref.read(selectedMonthProvider.notifier).shift(-1);
+              },
+              onNextMonth: () {
+                _closeAnySwipe();
+                ref.read(selectedMonthProvider.notifier).shift(1);
+              },
+              onTapMonthPicker: () async {
+                _closeAnySwipe();
+                final picked = await showYearMonthPickerSheet(
                   context: context,
-                  bookId: book.id,
-                  monthKey: monthKey,
-                ),
-        ),
-        const SizedBox(height: 16),
+                  initialMonthKey: monthKey,
+                );
+                if (picked != null) {
+                  ref.read(selectedMonthProvider.notifier).setMonth(picked);
+                }
+              },
+              onTapBudget: book == null
+                  ? null
+                  : () {
+                      _closeAnySwipe();
+                      showBudgetSettingSheet(
+                        context: context,
+                        bookId: book.id,
+                        monthKey: monthKey,
+                      );
+                    },
+            ),
+            const SizedBox(height: 16),
 
-        // 2. 按日分组流水列表或极简空态
-        if (ledgerAsync.isLoading && ledgerAsync.valueOrNull == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (summary.dayGroups.isEmpty)
-          FrostedSurfaceCard(
-            borderRadius: 22,
-            padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 16),
-            child: Column(
-              children: [
-                const BrandLogoView(size: 50, useMarkOnly: true),
-                const SizedBox(height: 12),
-                Text(
-                  '本月暂无账单',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textSecondary,
-                  ),
+            // 2. 按日分组流水列表或极简空态
+            if (ledgerAsync.isLoading && ledgerAsync.valueOrNull == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (summary.dayGroups.isEmpty)
+              FrostedSurfaceCard(
+                borderRadius: 22,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 42,
+                  horizontal: 16,
+                ),
+                child: Column(
+                  children: [
+                    const BrandLogoView(size: 50, useMarkOnly: true),
+                    const SizedBox(height: 12),
+                    Text(
+                      '本月暂无账单',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (var g = 0; g < summary.dayGroups.length; g++) ...[
+                if (g > 0) const SizedBox(height: 14),
+                _DayBillGroupSection(
+                  group: summary.dayGroups[g],
+                  openSwipeBillId: _openSwipeBillId,
+                  onSwipeOpenChanged: (billId) {
+                    if (_openSwipeBillId != billId) {
+                      setState(() => _openSwipeBillId = billId);
+                    }
+                  },
+                  onTapItem: (item) {
+                    if (_openSwipeBillId != null) {
+                      _closeAnySwipe();
+                      return;
+                    }
+                    showBillDetailSheet(
+                      context: context,
+                      billId: item.bill.id,
+                      onEditBill: widget.onEditBill,
+                    );
+                  },
+                  onDeleteItem: (item) async {
+                    _closeAnySwipe();
+                    final repo = ref.read(billRepositoryProvider);
+                    await repo.softDeleteBill(item.bill.id);
+                    if (!context.mounted) return;
+                    showGlassToast(
+                      context,
+                      message: '已删除账单',
+                      icon: FLucideIcons.trash2,
+                      actionLabel: '撤销',
+                      onAction: () => repo.restoreBill(item.bill.id),
+                    );
+                  },
                 ),
               ],
-            ),
-          )
-        else
-          for (var g = 0; g < summary.dayGroups.length; g++) ...[
-            if (g > 0) const SizedBox(height: 14),
-            _DayBillGroupSection(
-              group: summary.dayGroups[g],
-              onTapItem: (item) => showBillDetailSheet(
-                context: context,
-                billId: item.bill.id,
-                onEditBill: onEditBill,
-              ),
-              onSwipeDelete: (item) async {
-                final repo = ref.read(billRepositoryProvider);
-                await repo.softDeleteBill(item.bill.id);
-                if (!context.mounted) return;
-                showGlassToast(
-                  context,
-                  message: '已删除账单',
-                  icon: FLucideIcons.trash2,
-                  actionLabel: '撤销',
-                  onAction: () => repo.restoreBill(item.bill.id),
-                );
-              },
-            ),
           ],
-      ],
+        ),
+      ),
     );
   }
 }
@@ -456,13 +505,17 @@ class _SummarySubMetric extends StatelessWidget {
 class _DayBillGroupSection extends StatelessWidget {
   const _DayBillGroupSection({
     required this.group,
+    required this.openSwipeBillId,
+    required this.onSwipeOpenChanged,
     required this.onTapItem,
-    required this.onSwipeDelete,
+    required this.onDeleteItem,
   });
 
   final BillDayGroup group;
+  final String? openSwipeBillId;
+  final ValueChanged<String?> onSwipeOpenChanged;
   final ValueChanged<BillListItem> onTapItem;
-  final ValueChanged<BillListItem> onSwipeDelete;
+  final ValueChanged<BillListItem> onDeleteItem;
 
   @override
   Widget build(BuildContext context) {
@@ -510,24 +563,36 @@ class _DayBillGroupSection extends StatelessWidget {
         ),
         FrostedSurfaceCard(
           borderRadius: 22,
-          child: Column(
-            children: [
-              for (var i = 0; i < group.items.length; i++) ...[
-                _SwipeableBillTile(
-                  item: group.items[i],
-                  onTap: () => onTapItem(group.items[i]),
-                  onDismissed: () => onSwipeDelete(group.items[i]),
-                ),
-                if (i < group.items.length - 1)
-                  Divider(
-                    height: 1,
-                    thickness: 0.6,
-                    indent: 66,
-                    endIndent: 16,
-                    color: tokens.divider,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Column(
+              children: [
+                for (var i = 0; i < group.items.length; i++) ...[
+                  _SwipeableBillTile(
+                    key: ValueKey('bill_${group.items[i].bill.id}'),
+                    item: group.items[i],
+                    isRevealed: openSwipeBillId == group.items[i].bill.id,
+                    onRevealChanged: (opened) {
+                      if (opened) {
+                        onSwipeOpenChanged(group.items[i].bill.id);
+                      } else if (openSwipeBillId == group.items[i].bill.id) {
+                        onSwipeOpenChanged(null);
+                      }
+                    },
+                    onTap: () => onTapItem(group.items[i]),
+                    onDeletePressed: () => onDeleteItem(group.items[i]),
                   ),
+                  if (i < group.items.length - 1)
+                    Divider(
+                      height: 1,
+                      thickness: 0.6,
+                      indent: 66,
+                      endIndent: 16,
+                      color: tokens.divider,
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -535,144 +600,275 @@ class _DayBillGroupSection extends StatelessWidget {
   }
 }
 
-/// 单笔账单流水行（支持左滑快捷删除 + 备注弹性防溢出 + `图N` 极轻角标）。
-class _SwipeableBillTile extends StatelessWidget {
+/// 单笔账单流水行（对齐 Stitch 第 26 屏：左滑展开并停留露出右侧珊瑚玫红删除按钮，点击按钮后才删除）。
+///
+/// 严格按左滑实时位移裁切右侧操作区，静置时零像素露出、拖动全程不透出到金额文字下方。
+class _SwipeableBillTile extends StatefulWidget {
   const _SwipeableBillTile({
+    super.key,
     required this.item,
+    required this.isRevealed,
+    required this.onRevealChanged,
     required this.onTap,
-    required this.onDismissed,
+    required this.onDeletePressed,
   });
 
   final BillListItem item;
+  final bool isRevealed;
+  final ValueChanged<bool> onRevealChanged;
   final VoidCallback onTap;
-  final VoidCallback onDismissed;
+  final VoidCallback onDeletePressed;
+
+  @override
+  State<_SwipeableBillTile> createState() => _SwipeableBillTileState();
+}
+
+class _SwipeableBillTileState extends State<_SwipeableBillTile>
+    with SingleTickerProviderStateMixin {
+  static const double _revealExtent = 80.0;
+
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 210),
+      value: widget.isRevealed ? 1.0 : 0.0,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _SwipeableBillTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isRevealed != oldWidget.isRevealed) {
+      if (widget.isRevealed) {
+        _controller.animateTo(1.0, curve: Curves.easeOutCubic);
+      } else {
+        _controller.animateTo(0.0, curve: Curves.easeOutCubic);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    // 左滑（dx < 0）增加展开比例，右滑（dx > 0）收起
+    final next = (_controller.value - details.delta.dx / _revealExtent).clamp(
+      0.0,
+      1.0,
+    );
+    _controller.value = next;
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0.0;
+    final shouldOpen =
+        velocity < -220 || (velocity <= 220 && _controller.value >= 0.42);
+    if (shouldOpen) {
+      _controller.animateTo(1.0, curve: Curves.easeOutCubic);
+      widget.onRevealChanged(true);
+    } else {
+      _controller.animateTo(0.0, curve: Curves.easeOutCubic);
+      widget.onRevealChanged(false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.lqTokens;
+    final item = widget.item;
     final bill = item.bill;
     final isIncome = item.type == TransactionType.income;
     final remark = bill.remark?.trim() ?? '';
     final paymentName = item.paymentMethod?.name ?? '';
     final timeStr = DateTimeBoundary.localTimeLabelFromUtcMs(bill.occurredAt);
 
-    return Dismissible(
-      key: ValueKey('bill_${bill.id}'),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        color: tokens.dangerColor.withValues(alpha: 0.16),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(FLucideIcons.trash2, size: 17, color: tokens.dangerColor),
-            const SizedBox(width: 5),
-            Text(
-              '删除',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: tokens.dangerColor,
-              ),
-            ),
-          ],
-        ),
-      ),
-      onDismissed: (_) => onDismissed(),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: _handleDragUpdate,
+      onHorizontalDragEnd: _handleDragEnd,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final offset = _controller.value * _revealExtent;
+          return Stack(
             children: [
-              // 分类语义色图标块
-              CategoryIconWidget(
-                iconKey: item.category?.iconKey,
-                colorKey: item.category?.colorKey,
-                size: 40,
-                iconSize: 20,
-              ),
-              const SizedBox(width: 12),
-
-              // 中部两行文本（首行主标题+图N角标，副行支付方式+备注单行弹性省略）
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            item.displayTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.textPrimary,
-                            ),
-                          ),
-                        ),
-                        if (item.attachmentCount > 0) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5.5,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tokens.accentSoft,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: TabularText(
-                              '图${item.attachmentCount}',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: tokens.accent,
+              // 仅在左滑位移 > 0 时按精确位移宽度裁切渲染右侧 72px 珊瑚玫红液态玻璃删除按钮
+              if (offset > 0.5)
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ClipRect(
+                      child: SizedBox(
+                        width: offset,
+                        height: double.infinity,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: widget.onDeletePressed,
+                              child: Container(
+                                width: 72,
+                                height: double.infinity,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: tokens.budgetOverrunGradientColors,
+                                  ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(
+                                      alpha: tokens.isDark ? 0.24 : 0.45,
+                                    ),
+                                    width: 0.9,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: tokens.dangerColor.withValues(
+                                        alpha: 0.28,
+                                      ),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                alignment: Alignment.center,
+                                child: const Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      FLucideIcons.trash2,
+                                      size: 17,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      '删除',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ],
-                      ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 3),
-                    _BillSubtitleLine(
-                      paymentMethodIconKey: item.paymentMethod?.iconKey,
-                      paymentName: paymentName,
-                      remark: remark,
+                  ),
+                ),
+
+              // 前景流水行随左滑平滑左移
+              Transform.translate(offset: Offset(-offset, 0), child: child),
+            ],
+          );
+        },
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                // 分类语义色图标块
+                CategoryIconWidget(
+                  iconKey: item.category?.iconKey,
+                  colorKey: item.category?.colorKey,
+                  size: 40,
+                  iconSize: 20,
+                ),
+                const SizedBox(width: 12),
+
+                // 中部两行文本（首行主标题+图N角标，副行支付方式+备注单行弹性省略）
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              item.displayTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: tokens.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (item.attachmentCount > 0) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5.5,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.accentSoft,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: TabularText(
+                                '图${item.attachmentCount}',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      _BillSubtitleLine(
+                        paymentMethodIconKey: item.paymentMethod?.iconKey,
+                        paymentName: paymentName,
+                        remark: remark,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+
+                // 右侧金额与时间列（严格不收缩，绝不被左侧文本挤压）
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    TabularText(
+                      '${isIncome ? '+' : '-'}${MoneyFormatter.formatCents(bill.amountCents, withSymbol: true)}',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: isIncome
+                            ? tokens.incomeColor
+                            : tokens.expenseColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    TabularText(
+                      timeStr,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: tokens.textTertiary,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 10),
-
-              // 右侧金额与时间列（严格不收缩，绝不被左侧文本挤压）
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  TabularText(
-                    '${isIncome ? '+' : '-'}${MoneyFormatter.formatCents(bill.amountCents, withSymbol: true)}',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      color: isIncome
-                          ? tokens.incomeColor
-                          : tokens.expenseColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  TabularText(
-                    timeStr,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: tokens.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

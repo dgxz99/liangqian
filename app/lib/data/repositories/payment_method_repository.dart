@@ -63,7 +63,7 @@ class PaymentMethodRepository {
     return query.get();
   }
 
-  /// 界面层防重检查：判断同账本下是否已存在同名未删除支付方式。
+  /// 界面层防重检查：判断同账本下是否已存在同名有效支付方式。
   Future<bool> hasDuplicateName({
     required String accountBookId,
     required String name,
@@ -72,7 +72,7 @@ class PaymentMethodRepository {
     final trimmed = name.trim();
     final rows = await getPaymentMethods(
       accountBookId: accountBookId,
-      includeArchived: true,
+      includeArchived: false,
     );
     return rows.any((p) => p.name.trim() == trimmed && p.id != excludeId);
   }
@@ -98,17 +98,19 @@ class PaymentMethodRepository {
     final now = clock.nowUtcMs();
     final id = idGenerator.nextId();
 
-    await db.into(db.paymentMethods).insert(
-      PaymentMethodsCompanion.insert(
-        id: id,
-        accountBookId: accountBookId,
-        name: trimmed,
-        iconKey: iconKey,
-        sortOrder: Value(nextSort),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    await db
+        .into(db.paymentMethods)
+        .insert(
+          PaymentMethodsCompanion.insert(
+            id: id,
+            accountBookId: accountBookId,
+            name: trimmed,
+            iconKey: iconKey,
+            sortOrder: Value(nextSort),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
 
     await outboxWriter.recordIfCloud(
       accountBookId: accountBookId,
@@ -187,6 +189,32 @@ class PaymentMethodRepository {
       opType: SyncOpType.upsert,
       payload: {'id': paymentMethodId, 'is_archived': isArchived},
     );
+  }
+
+  /// 统计当前仍有未删除历史账单引用该支付方式的数量。
+  Future<int> countBillsUsingPaymentMethod(String paymentMethodId) async {
+    final countExp = db.bills.id.count();
+    final query = db.selectOnly(db.bills)
+      ..addColumns([countExp])
+      ..where(
+        db.bills.paymentMethodId.equals(paymentMethodId) &
+            db.bills.deletedAt.isNull(),
+      );
+    final row = await query.getSingle();
+    return row.read(countExp) ?? 0;
+  }
+
+  /// 前台统一「删除」语义：无关联账单时软删除；有关联历史账单时自动归档隐藏以保护历史明细。
+  ///
+  /// 返回 `true` 表示走了归档保护，`false` 表示已直接软删除。
+  Future<bool> deleteOrArchivePaymentMethod(String paymentMethodId) async {
+    final billCount = await countBillsUsingPaymentMethod(paymentMethodId);
+    if (billCount > 0) {
+      await setArchived(paymentMethodId, true);
+      return true;
+    }
+    await softDeletePaymentMethod(paymentMethodId);
+    return false;
   }
 
   /// 软删除支付方式。

@@ -407,7 +407,10 @@ class _FloatingIslandToastState extends State<_FloatingIslandToast>
       parent: _controller,
       curve: Curves.easeOutCubic,
     );
-    _slide = Tween(begin: const Offset(0, -0.35), end: Offset.zero).animate(curve);
+    _slide = Tween(
+      begin: const Offset(0, -0.35),
+      end: Offset.zero,
+    ).animate(curve);
     _fade = Tween(begin: 0.0, end: 1.0).animate(curve);
     // 将定时关闭托管于 State 生命周期内，确保组件卸载时自动清理不泄漏计时器
     _autoDismissTimer = Timer(widget.duration, widget.onDismiss);
@@ -645,9 +648,7 @@ class BrandLogoView extends StatelessWidget {
     final isDark = context.lqTokens.isDark;
     final assetPath = useMarkOnly
         ? 'assets/logo/logo-mark.svg'
-        : (isDark
-              ? 'assets/logo/logo-dark.svg'
-              : 'assets/logo/logo-light.svg');
+        : (isDark ? 'assets/logo/logo-dark.svg' : 'assets/logo/logo-light.svg');
     return SvgPicture.asset(assetPath, width: size, height: size);
   }
 }
@@ -828,10 +829,7 @@ class FrostedSegmentedTabs<T> extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 decoration: BoxDecoration(
                   gradient: isSelected
                       ? LinearGradient(
@@ -1021,8 +1019,9 @@ class _CompactArrowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.lqTokens;
-    return Tooltip(
-      message: tooltip,
+    return Semantics(
+      label: tooltip,
+      button: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
@@ -1030,6 +1029,103 @@ class _CompactArrowButton extends StatelessWidget {
           width: 28,
           height: 28,
           child: Icon(icon, size: 16, color: tokens.textSecondary),
+        ),
+      ),
+    );
+  }
+}
+
+/// 二级页统一液态玻璃顶栏（对齐 Stitch `04` / `08` / `09` / `13` / `14` / `27` / `29` / `30`）：
+/// 左侧 `36×36` 圆形轻玻璃 `<` 返回钮 + 绝对居中标题（可选紧凑双行副胶囊如 `30` 账本快切）+ 右侧可选动作钮。
+class GlassPageHeader extends StatelessWidget {
+  const GlassPageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onBack,
+  });
+
+  final String title;
+  final Widget? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.lqTokens;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, subtitle != null ? 8 : 10),
+      child: Row(
+        children: [
+          GlassCircleActionButton(
+            tooltip: '返回',
+            icon: FLucideIcons.chevronLeft,
+            iconSize: 19,
+            onTap: onBack ?? () => Navigator.of(context).maybePop(),
+          ),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: subtitle != null ? 16 : 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.textPrimary,
+                    letterSpacing: -0.3,
+                    height: 1.2,
+                  ),
+                ),
+                if (subtitle != null) ...[const SizedBox(height: 3), subtitle!],
+              ],
+            ),
+          ),
+          trailing ?? const SizedBox(width: 36, height: 36),
+        ],
+      ),
+    );
+  }
+}
+
+/// 顶栏 `36×36` 圆形轻玻璃动作按钮（无 BackdropFilter，且仅用 Semantics 标注无障碍，绝不弹出桌面灰色 Tooltip）。
+class GlassCircleActionButton extends StatelessWidget {
+  const GlassCircleActionButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+    this.iconSize = 18,
+    this.iconColor,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+  final double iconSize;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.lqTokens;
+    return Semantics(
+      label: tooltip,
+      button: true,
+      child: FrostedSurfaceCard(
+        borderRadius: 999,
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: Icon(
+            icon,
+            size: iconSize,
+            color: iconColor ?? tokens.textPrimary,
+          ),
         ),
       ),
     );

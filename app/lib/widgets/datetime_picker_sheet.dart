@@ -15,12 +15,16 @@ Future<DateTime?> showDateTimePickerSheet({
   required BuildContext context,
   required DateTime initialDateTime,
   DateTime? now,
+  bool showTimeRow = true,
+  String title = '选择时间',
 }) {
   return showFrostedBottomSheet<DateTime>(
     context: context,
     builder: (_) => _UnifiedDateTimeSheetBody(
       initialDateTime: initialDateTime,
       now: now ?? DateTime.now(),
+      showTimeRow: showTimeRow,
+      title: title,
     ),
   );
 }
@@ -31,10 +35,14 @@ class _UnifiedDateTimeSheetBody extends StatefulWidget {
   const _UnifiedDateTimeSheetBody({
     required this.initialDateTime,
     required this.now,
+    required this.showTimeRow,
+    required this.title,
   });
 
   final DateTime initialDateTime;
   final DateTime now;
+  final bool showTimeRow;
+  final String title;
 
   @override
   State<_UnifiedDateTimeSheetBody> createState() =>
@@ -203,7 +211,7 @@ class _UnifiedDateTimeSheetBodyState extends State<_UnifiedDateTimeSheetBody> {
                 ),
               ),
             ),
-            title: '选择时间',
+            title: widget.title,
             trailing: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).pop(_combined),
@@ -444,91 +452,92 @@ class _UnifiedDateTimeSheetBodyState extends State<_UnifiedDateTimeSheetBody> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
-
-          // 5. 底部「时刻（24小时制）」入口行：点击原地切换至 24h 双列时分滚轮
-          Container(
-            padding: const EdgeInsets.only(top: 13),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: tokens.divider, width: 0.7),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '时刻（24小时制）',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: tokens.textSecondary,
-                  ),
+          // 5. 底部「时刻（24小时制）」入口行（仅在时间模式下展示；日期区间模式隐藏）
+          if (widget.showTimeRow) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.only(top: 13),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: tokens.divider, width: 0.7),
                 ),
-                GestureDetector(
-                  onTap: _openTimeWheelView,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(13, 7, 10, 7),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: tokens.isDark
-                            ? [
-                                tokens.accent.withValues(alpha: 0.20),
-                                tokens.accent.withValues(alpha: 0.10),
-                              ]
-                            : [
-                                Color.lerp(
-                                  const Color(0xEBFFFFFF),
-                                  tokens.accent,
-                                  0.06,
-                                )!,
-                                Color.lerp(
-                                  const Color(0xD9FFFFFF),
-                                  tokens.accent,
-                                  0.14,
-                                )!,
-                              ],
-                      ),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: tokens.accent.withValues(
-                          alpha: tokens.isDark ? 0.36 : 0.30,
-                        ),
-                        width: 1,
-                      ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '时刻（24小时制）',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textSecondary,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          FLucideIcons.clock,
-                          size: 15,
-                          color: tokens.accent,
+                  ),
+                  GestureDetector(
+                    onTap: _openTimeWheelView,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(13, 7, 10, 7),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: tokens.isDark
+                              ? [
+                                  tokens.accent.withValues(alpha: 0.20),
+                                  tokens.accent.withValues(alpha: 0.10),
+                                ]
+                              : [
+                                  Color.lerp(
+                                    const Color(0xEBFFFFFF),
+                                    tokens.accent,
+                                    0.06,
+                                  )!,
+                                  Color.lerp(
+                                    const Color(0xD9FFFFFF),
+                                    tokens.accent,
+                                    0.14,
+                                  )!,
+                                ],
                         ),
-                        const SizedBox(width: 6),
-                        TabularText(
-                          _timeLabel,
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: tokens.accent.withValues(
+                            alpha: tokens.isDark ? 0.36 : 0.30,
+                          ),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            FLucideIcons.clock,
+                            size: 15,
                             color: tokens.accent,
                           ),
-                        ),
-                        const SizedBox(width: 3),
-                        Icon(
-                          FLucideIcons.chevronRight,
-                          size: 14,
-                          color: tokens.accent.withValues(alpha: 0.8),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          TabularText(
+                            _timeLabel,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.accent,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            FLucideIcons.chevronRight,
+                            size: 14,
+                            color: tokens.accent.withValues(alpha: 0.8),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

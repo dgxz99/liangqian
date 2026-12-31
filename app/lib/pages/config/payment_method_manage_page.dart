@@ -9,231 +9,373 @@ import '../../theme/app_theme.dart';
 import '../../theme/icon_catalog.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
+import 'scoped_book_header_pill.dart';
 
-/// 按账本隔离的轻量支付方式管理页（对齐 `docs/DESIGN.md` 第 14 屏）。
+/// 按账本隔离的轻量支付方式管理页（对齐 `docs/DESIGN.md` 第 14 / 30 屏）。
 ///
+/// 顶栏内置紧凑账本快切胶囊（仅切本页目标账本，不影响首页）；
 /// 新建/编辑抽屉采用半屏真毛玻璃：实时预览块 + 名称 + 8 色板 + 5×3 纯图标网格 + 设为默认支付方式开关。
-class PaymentMethodManagePage extends ConsumerWidget {
+class PaymentMethodManagePage extends ConsumerStatefulWidget {
   const PaymentMethodManagePage({super.key, required this.bookId});
 
   final String bookId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PaymentMethodManagePage> createState() =>
+      _PaymentMethodManagePageState();
+}
+
+class _PaymentMethodManagePageState
+    extends ConsumerState<PaymentMethodManagePage> {
+  late String _currentBookId;
+  List<String>? _optimisticIds;
+  String? _optimisticScopeKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentBookId = widget.bookId;
+  }
+
+  List<PaymentMethodRow> _resolveOrderedList(
+    List<PaymentMethodRow> streamList,
+    String scopeKey,
+  ) {
+    final ids = _optimisticIds;
+    if (ids == null || _optimisticScopeKey != scopeKey) {
+      return streamList;
+    }
+    if (ids.length != streamList.length) {
+      return streamList;
+    }
+    final byId = {for (final item in streamList) item.id: item};
+    if (!ids.every(byId.containsKey)) {
+      return streamList;
+    }
+    var alreadySynced = true;
+    for (var i = 0; i < ids.length; i++) {
+      if (streamList[i].id != ids[i]) {
+        alreadySynced = false;
+        break;
+      }
+    }
+    if (alreadySynced) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _optimisticIds == ids) {
+          setState(() {
+            _optimisticIds = null;
+            _optimisticScopeKey = null;
+          });
+        }
+      });
+      return streamList;
+    }
+    return [for (final id in ids) byId[id]!];
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tokens = context.lqTokens;
+    final scopeKey = _currentBookId;
     final methodsAsync = ref.watch(
-      bookPaymentMethodsProvider((bookId: bookId, includeArchived: true)),
+      bookPaymentMethodsProvider((
+        bookId: _currentBookId,
+        includeArchived: false,
+      )),
     );
-    final defaultId = ref.watch(defaultPaymentMethodIdProvider(bookId));
+    final defaultId = ref.watch(defaultPaymentMethodIdProvider(_currentBookId));
+    final deleteIconColor = tokens.isDark
+        ? const Color(0xDBFB7185)
+        : const Color(0xCCE11D48);
 
     return FrostedMeshBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('支付方式'),
-          actions: [
-            IconButton(
-              tooltip: '新增支付方式',
-              onPressed: () => _showPaymentEditorSheet(context),
-              icon: const Icon(FLucideIcons.plus, size: 20),
-            ),
-          ],
-        ),
-        body: methodsAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('加载失败：$e')),
-          data: (all) {
-            final activeList = all.where((p) => !p.isArchived).toList();
-            final archivedList = all.where((p) => p.isArchived).toList();
-            // 未显式指定默认支付方式时，以首个未停用项作为生效默认
-            final resolvedDefaultId =
-                (defaultId != null && activeList.any((p) => p.id == defaultId))
-                ? defaultId
-                : activeList.firstOrNull?.id;
-
-            if (all.isEmpty) {
-              return Center(
-                child: Text(
-                  '暂无支付方式',
-                  style: TextStyle(color: tokens.textSecondary),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              GlassPageHeader(
+                title: '支付方式',
+                subtitle: ScopedBookHeaderPill(
+                  selectedBookId: _currentBookId,
+                  statsMode: ScopedBookStatsMode.paymentMethods,
+                  onSelectBook: (nextId) => setState(() {
+                    _currentBookId = nextId;
+                    _optimisticIds = null;
+                    _optimisticScopeKey = null;
+                  }),
                 ),
-              );
-            }
+                trailing: GlassCircleActionButton(
+                  tooltip: '新增支付方式',
+                  icon: FLucideIcons.plus,
+                  iconColor: tokens.accent,
+                  onTap: () => _showPaymentEditorSheet(context),
+                ),
+              ),
+              Expanded(
+                child: methodsAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(child: Text('加载失败：$e')),
+                  data: (streamList) {
+                    final activeList = _resolveOrderedList(
+                      streamList,
+                      scopeKey,
+                    );
+                    // 未显式指定默认支付方式时，以首个有效项作为生效默认
+                    final resolvedDefaultId =
+                        (defaultId != null &&
+                            activeList.any((p) => p.id == defaultId))
+                        ? defaultId
+                        : activeList.firstOrNull?.id;
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-              children: [
-                if (activeList.isNotEmpty)
-                  FrostedSurfaceCard(
-                    borderRadius: 22,
-                    child: ReorderableListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: activeList.length,
-                      onReorderItem: (oldIndex, newIndex) async {
-                        final reordered = [...activeList];
-                        final moved = reordered.removeAt(oldIndex);
-                        reordered.insert(newIndex, moved);
-                        await ref
-                            .read(paymentMethodRepositoryProvider)
-                            .reorderPaymentMethods(
-                              reordered.map((p) => p.id).toList(),
-                            );
-                      },
-                      itemBuilder: (ctx, index) {
-                        final pm = activeList[index];
-                        final isDefault = pm.id == resolvedDefaultId;
-                        return ListTile(
-                          key: ValueKey(pm.id),
-                          leading: PaymentIconWidget(
-                            iconKey: pm.iconKey,
-                            size: 36,
-                          ),
-                          title: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  pm.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: tokens.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              if (isDefault) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: tokens.accentSoft,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    '默认',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: tokens.accent,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: '编辑',
-                                icon: const Icon(FLucideIcons.pencil, size: 16),
-                                onPressed: () => _showPaymentEditorSheet(
-                                  ctx,
-                                  editing: pm,
-                                  isDefault: isDefault,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: '停用',
-                                icon: const Icon(
-                                  FLucideIcons.archive,
-                                  size: 16,
-                                ),
-                                onPressed: () async {
-                                  await ref
-                                      .read(paymentMethodRepositoryProvider)
-                                      .setArchived(pm.id, true);
-                                  if (defaultId == pm.id) {
-                                    await ref
-                                        .read(
-                                          defaultPaymentMethodIdProvider(
-                                            bookId,
-                                          ).notifier,
-                                        )
-                                        .setDefault(null);
-                                  }
-                                },
-                              ),
-                              Icon(
-                                FLucideIcons.gripVertical,
-                                size: 16,
-                                color: tokens.textTertiary,
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                if (archivedList.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                    child: Text(
-                      '已停用',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textSecondary,
-                      ),
-                    ),
-                  ),
-                  FrostedSurfaceCard(
-                    borderRadius: 22,
-                    child: Column(
+                    if (activeList.isEmpty) {
+                      return Center(
+                        child: Text(
+                          '暂无支付方式',
+                          style: TextStyle(color: tokens.textSecondary),
+                        ),
+                      );
+                    }
+
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
                       children: [
-                        for (var i = 0; i < archivedList.length; i++)
-                          GlassTileRow(
-                            leading: Opacity(
-                              opacity: 0.6,
-                              child: PaymentIconWidget(
-                                iconKey: archivedList[i].iconKey,
-                                size: 34,
-                              ),
-                            ),
-                            title: archivedList[i].name,
-                            showDivider: i < archivedList.length - 1,
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                FButton(
-                                  variant: .ghost,
-                                  size: .xs,
-                                  mainAxisSize: .min,
-                                  onPress: () => ref
-                                      .read(paymentMethodRepositoryProvider)
-                                      .setArchived(archivedList[i].id, false),
-                                  child: const Text('重新启用'),
-                                ),
-                                IconButton(
-                                  tooltip: '删除',
-                                  icon: Icon(
-                                    FLucideIcons.trash2,
-                                    size: 16,
-                                    color: tokens.dangerColor,
-                                  ),
-                                  onPressed: () => ref
-                                      .read(paymentMethodRepositoryProvider)
-                                      .softDeletePaymentMethod(
-                                        archivedList[i].id,
+                        FrostedSurfaceCard(
+                          borderRadius: 24,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: ReorderableListView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              buildDefaultDragHandles: false,
+                              proxyDecorator: (child, index, animation) {
+                                return AnimatedBuilder(
+                                  animation: animation,
+                                  builder: (ctx, _) {
+                                    final t = Curves.easeOutCubic.transform(
+                                      animation.value,
+                                    );
+                                    return Transform.scale(
+                                      scale: 1.0 + 0.016 * t,
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: tokens.isDark
+                                                ? const Color(0xE8222B38)
+                                                : const Color(0xEDFFFFFF),
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            border: Border.all(
+                                              color: tokens.isDark
+                                                  ? const Color(0x28FFFFFF)
+                                                  : const Color(0xF5FFFFFF),
+                                              width: 1,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: tokens.accent.withValues(
+                                                  alpha: 0.16 * t,
+                                                ),
+                                                blurRadius: 18 * t,
+                                                offset: Offset(0, 8 * t),
+                                              ),
+                                            ],
+                                          ),
+                                          child: child,
+                                        ),
                                       ),
-                                ),
-                              ],
+                                    );
+                                  },
+                                );
+                              },
+                              itemCount: activeList.length,
+                              onReorderItem: (oldIndex, newIndex) async {
+                                final reordered = [...activeList];
+                                final moved = reordered.removeAt(oldIndex);
+                                reordered.insert(newIndex, moved);
+                                final nextIds = reordered
+                                    .map((p) => p.id)
+                                    .toList();
+                                // 同步乐观更新本地顺序，消除等待 SQLite 流刷新时的 1 帧回弹闪烁
+                                setState(() {
+                                  _optimisticIds = nextIds;
+                                  _optimisticScopeKey = scopeKey;
+                                });
+                                await ref
+                                    .read(paymentMethodRepositoryProvider)
+                                    .reorderPaymentMethods(nextIds);
+                              },
+                              itemBuilder: (ctx, index) {
+                                final pm = activeList[index];
+                                final isDefault = pm.id == resolvedDefaultId;
+                                return Column(
+                                  key: ValueKey(pm.id),
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          PaymentIconWidget(
+                                            iconKey: pm.iconKey,
+                                            size: 36,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    pm.name,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: tokens.textPrimary,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (isDefault) ...[
+                                                  const SizedBox(width: 8),
+                                                  Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 7,
+                                                          vertical: 2,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: tokens.accentSoft,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                    ),
+                                                    child: Text(
+                                                      '默认',
+                                                      style: TextStyle(
+                                                        fontSize: 10.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: tokens.accent,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          // 紧凑 32×32 轻触三连操作（与分类管理 100% 统一）
+                                          _CompactPaymentActionButton(
+                                            label: '编辑',
+                                            icon: FLucideIcons.pencil,
+                                            color: tokens.textSecondary,
+                                            onTap: () =>
+                                                _showPaymentEditorSheet(
+                                                  ctx,
+                                                  editing: pm,
+                                                  isDefault: isDefault,
+                                                ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          _CompactPaymentActionButton(
+                                            label: '删除',
+                                            icon: FLucideIcons.trash2,
+                                            color: deleteIconColor,
+                                            onTap: () => _confirmDeletePayment(
+                                              ctx,
+                                              pm,
+                                              defaultId,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          ReorderableDragStartListener(
+                                            index: index,
+                                            child: SizedBox(
+                                              width: 24,
+                                              height: 32,
+                                              child: Center(
+                                                child: Icon(
+                                                  FLucideIcons.gripVertical,
+                                                  size: 15,
+                                                  color: tokens.textTertiary
+                                                      .withValues(alpha: 0.55),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (index < activeList.length - 1)
+                                      Divider(
+                                        height: 1,
+                                        thickness: 0.6,
+                                        indent: 62,
+                                        endIndent: 14,
+                                        color: tokens.divider,
+                                      ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
+                        ),
                       ],
-                    ),
-                  ),
-                ],
-              ],
-            );
-          },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Future<void> _confirmDeletePayment(
+    BuildContext context,
+    PaymentMethodRow pm,
+    String? currentDefaultId,
+  ) async {
+    final repo = ref.read(paymentMethodRepositoryProvider);
+    final billCount = await repo.countBillsUsingPaymentMethod(pm.id);
+    if (!context.mounted) return;
+
+    final message = billCount > 0
+        ? '「${pm.name}」已关联 $billCount 笔历史账单，历史账单仍保留原支付方式展示，新记账不再显示。'
+        : '确定删除支付方式「${pm.name}」？';
+
+    final confirmed = await showGlassConfirmDialog(
+      context: context,
+      title: '删除支付方式',
+      message: message,
+      confirmLabel: '删除',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    await repo.deleteOrArchivePaymentMethod(pm.id);
+    if (currentDefaultId == pm.id) {
+      await ref
+          .read(defaultPaymentMethodIdProvider(_currentBookId).notifier)
+          .setDefault(null);
+    }
+    if (!context.mounted) return;
+    showGlassToast(
+      context,
+      message: '已删除「${pm.name}」',
+      icon: FLucideIcons.trash2,
     );
   }
 
@@ -245,7 +387,7 @@ class PaymentMethodManagePage extends ConsumerWidget {
     return showFrostedBottomSheet<void>(
       context: context,
       builder: (_) => _PaymentEditorSheetBody(
-        bookId: bookId,
+        bookId: _currentBookId,
         editing: editing,
         initialIsDefault: isDefault,
       ),
@@ -490,11 +632,15 @@ class _PaymentEditorSheetBodyState
 
               if (_setAsDefault) {
                 await ref
-                    .read(defaultPaymentMethodIdProvider(widget.bookId).notifier)
+                    .read(
+                      defaultPaymentMethodIdProvider(widget.bookId).notifier,
+                    )
                     .setDefault(savedId);
               } else if (widget.initialIsDefault) {
                 await ref
-                    .read(defaultPaymentMethodIdProvider(widget.bookId).notifier)
+                    .read(
+                      defaultPaymentMethodIdProvider(widget.bookId).notifier,
+                    )
                     .setDefault(null);
               }
 
@@ -503,6 +649,41 @@ class _PaymentEditorSheetBodyState
             child: Text(editing == null ? '添加' : '保存'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 紧凑 `32×32` 行尾图标操作钮（与分类管理 100% 统一）。
+class _CompactPaymentActionButton extends StatelessWidget {
+  const _CompactPaymentActionButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: label,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Center(child: Icon(icon, size: 16, color: color)),
+          ),
+        ),
       ),
     );
   }

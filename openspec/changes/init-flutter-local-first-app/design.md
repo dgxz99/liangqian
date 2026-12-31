@@ -10,7 +10,7 @@
 - 收口品牌 Logo 至海盐青瓷三件套（`logo-light.svg`、`logo-dark.svg`、`logo-mark.svg`），并在 Flutter 工程内无路径兼容问题地接入应用图标与界面品牌资源。
 - 构建高内聚、按功能分层的 `app/` Flutter Local-First 架构，以 Drift SQLite 作为唯一本地数据源，使统计、预算、搜索与导入全部在本地毫秒级闭环。
 - 完整落地与 `docs/架构与数据模型设计.md` 同构的 11 张客户端表及可替换同步边界（`SyncEngine` / `AuthGateway` / `SyncOutboxWriter`），确保第二批接入 `server/` 云同步与多人共享时零表结构推翻。
-- 高保真还原 `docs/DESIGN.md`（v9 定稿，24 屏 + 8 套 iOS Glassic / Liquid Glass 主题矩阵）与 `docs/UI与交互设计规范.md` 的现代液态玻璃体验，同时严格遵守 `BackdropFilter` 性能护栏、外部图标解耦规范与全链条等宽数字规范。
+- 高保真还原 `docs/DESIGN.md`（v12 定稿，30 屏 + 8 套 iOS Glassic / Liquid Glass 主题矩阵，含分类/支付方式顶栏作用域账本快切与可交互分类环形图）与 `docs/UI与交互设计规范.md` 的现代液态玻璃体验，同时严格遵守 `BackdropFilter` 性能护栏、外部图标解耦规范与全链条等宽数字规范。
 - 为核心领域逻辑（UUIDv7、算式求值、预算解析、LWW/软删除仓储、本地统计聚合、CSV 解析与 `dedup_hash` 去重/撤销）建立可重复执行的 Drift 内存库单元测试与关键页面 Widget 测试。
 
 **Non-Goals:**

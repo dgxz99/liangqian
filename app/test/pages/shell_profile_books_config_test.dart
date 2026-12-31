@@ -131,7 +131,8 @@ void main() {
 
     await tester.tap(find.text('统计'));
     await tester.pumpAndSettle();
-    expect(find.text('本地统计'), findsOneWidget);
+    expect(find.text('按月'), findsOneWidget);
+    expect(find.text('总支出'), findsOneWidget);
   });
 
   testWidgets('「我的」页面极简无冗余说明，支持外观与主题抽屉切换及独立个人资料编辑页', (tester) async {
@@ -216,11 +217,31 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    // 1. 账本管理页通过 v6 单抽屉验证原地切页选封面（严禁叠开第 2 层抽屉）并新建共享空白账本
+    // 1. 账本管理页（对齐 v11 第 09/25 屏：无重复顶栏 +、无原生 PopupMenuButton、单抽屉操作与切页选封面）
     await tester.pumpWidget(_wrapForuiTestApp(container, const BooksPage()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('新建账本'));
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+    // 点击卡片右上角 28×28 轻玻璃 `⋯` 圆钮弹出第 25 屏紧凑真毛玻璃操作抽屉（个人账本严格仅含编辑账本/导入导出/删除账本）
+    await tester.tap(find.bySemanticsLabel('更多账本操作').first);
+    await tester.pumpAndSettle();
+    expect(find.text('编辑账本'), findsOneWidget);
+    expect(find.text('导入 / 导出'), findsOneWidget);
+    expect(find.text('成员与邀请'), findsNothing);
+    expect(find.text('分类管理'), findsNothing);
+    expect(find.text('唯一账本不可删除'), findsOneWidget);
+    // 关闭操作抽屉
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
+
+    // 点击账本卡片本身直接打开「编辑账本」抽屉（而非静默切账本）
+    await tester.tap(find.text('日常账本'));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑账本'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('新建账本'));
     await tester.pumpAndSettle();
     expect(find.text('个人账本'), findsOneWidget);
     expect(find.text('共享账本'), findsOneWidget);
@@ -250,7 +271,7 @@ void main() {
     expect(find.text('共享'), findsOneWidget);
     expect(container.read(activeBookProvider)?.name, '周末账本');
 
-    // 2. 分类管理页测试默认账本分类停用与重新启用
+    // 2. 分类管理页测试：顶栏快捷切换账本（仅切当前管理页，不改首页选中账本）+ 停用与重新启用
     final books = await container.read(bookRepositoryProvider).getActiveBooks();
     final dailyBook = books.firstWhere((b) => b.name == '日常账本');
 
@@ -259,23 +280,62 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // 验证顶栏内置所属账本胶囊与单层切换抽屉（Stitch 第 30 屏）
+    expect(find.text('日常账本'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('切换所属账本')));
+    await tester.pumpAndSettle();
+    expect(find.text('切换账本'), findsOneWidget);
+    await tester.tap(find.text('周末账本'));
+    await tester.pumpAndSettle();
+    // 周末账本为空白账本，分类管理页切过去展示空态，再切回日常账本
+    expect(find.text('暂无支出分类'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('切换所属账本')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('日常账本'));
+    await tester.pumpAndSettle();
+    // 首页活跃账本保持为周末账本，未被管理页切账本静默篡改
+    expect(container.read(activeBookProvider)?.name, '周末账本');
+
     expect(find.text('餐饮'), findsOneWidget);
-    await tester.tap(find.byTooltip('停用').first);
-    await tester.pumpAndSettle();
+    // 给「餐饮」写入 1 笔历史账单，验证前台统一「删除」时走归档保护并隐藏列表，历史账单与统计完好
+    final dailyCats = await container
+        .read(categoryRepositoryProvider)
+        .getCategories(
+          accountBookId: dailyBook.id,
+          type: TransactionType.expense,
+        );
+    final foodCat = dailyCats.firstWhere((c) => c.name == '餐饮');
+    await container
+        .read(billRepositoryProvider)
+        .createBill(
+          accountBookId: dailyBook.id,
+          transactionType: TransactionType.expense,
+          amountCents: 2500,
+          occurredAtUtcMs: container.read(clockProvider).nowUtcMs(),
+          categoryId: foodCat.id,
+        );
 
-    await tester.scrollUntilVisible(
-      find.text('重新启用'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(find.bySemanticsLabel('删除').first);
     await tester.pumpAndSettle();
-    expect(find.text('重新启用'), findsOneWidget);
-
-    await tester.tap(find.text('重新启用'));
+    expect(find.text('删除分类'), findsOneWidget);
+    expect(find.textContaining('历史账单与统计仍保留原分类展示'), findsOneWidget);
+    await tester.tap(find.text('删除').last);
     await tester.pumpAndSettle();
-    expect(find.text('重新启用'), findsNothing);
+    // 已从活跃分类列表移除，不展示冗余「已停用」区，且底层保留 isArchived=true 供历史账单使用
+    expect(find.text('餐饮'), findsNothing);
+    expect(find.text('已停用'), findsNothing);
+    final afterCats = await container
+        .read(categoryRepositoryProvider)
+        .getCategories(
+          accountBookId: dailyBook.id,
+          type: TransactionType.expense,
+          includeArchived: true,
+        );
+    expect(afterCats.firstWhere((c) => c.id == foodCat.id).isArchived, isTrue);
+    // 等待顶部删除提示自动收起，避免遮挡右上角「新增支付方式」按钮
+    await tester.pump(const Duration(seconds: 4));
 
-    // 3. 支付方式管理页测试新增并设为默认支付方式
+    // 3. 支付方式管理页测试顶栏账本胶囊 + 新增并设为默认支付方式
     await tester.pumpWidget(
       _wrapForuiTestApp(
         container,
@@ -284,7 +344,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('新增支付方式'));
+    expect(find.bySemanticsLabel(RegExp('切换所属账本')), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('新增支付方式'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText).first, '招商信用卡');
     await tester.tap(find.byType(FSwitch));

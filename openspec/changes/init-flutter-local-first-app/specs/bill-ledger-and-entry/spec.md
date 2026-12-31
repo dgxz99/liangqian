@@ -17,12 +17,12 @@ The client application SHALL render the ledger home view for the active book and
 - **WHEN** 当月总支出达到有效预算的 80% 以上但未超过 100%，或超过 100%
 - **THEN** 预算进度条与徽章分别以暖橘渐变预警色与珊瑚玫红（Soft Coral Rose）柔光超支色渲染（百分比超过 999% 时徽章封顶显示 `已超支 999%+` 防止撑爆胶囊），超支时明确展示超支金额，点击进度条可直接打开预算设置抽屉
 
-### Requirement: 半屏账单详情抽屉与左滑快捷删除撤销
-The client application SHALL open a half-screen detail bottom sheet when tapping any bill row (displaying category, merchant if present, amount, payment method, occurred date/time, remark, and image gallery, plus Edit and Delete actions), and MUST support swipe-to-delete on bill rows with a 3-second undo toast.
+### Requirement: 半屏账单详情抽屉与左滑露出删除按钮撤销
+The client application SHALL open a half-screen detail bottom sheet when tapping any bill row (displaying category, merchant if present, amount, payment method, occurred date/time, remark, and image gallery, plus Edit and Delete actions), and MUST support swipe-left to reveal a persistent coral-rose delete button on bill rows (deleting only when the revealed button is tapped, followed by a 3-second undo toast).
 
-#### Scenario: 左滑删除并在 3 秒内撤销
-- **WHEN** 用户在明细列表左滑删除一笔账单，并在随后出现的 3 秒轻提示中点击「撤销」
-- **THEN** 账单先执行软删除并刷新汇总；点击「撤销」后立即恢复该账单（清空 `deleted_at`），汇总金额与列表原位还原
+#### Scenario: 左滑展开删除按钮、点击删除并在 3 秒内撤销
+- **WHEN** 用户在明细列表左滑一笔账单展开并停留露出右侧「删除」按钮，点击该「删除」按钮后在随后出现的 3 秒轻提示中点击「撤销」
+- **THEN** 仅左滑时不直接删除；点击「删除」按钮后账单执行软删除并刷新汇总；点击「撤销」后立即恢复该账单（清空 `deleted_at`），汇总金额与列表原位还原
 
 #### Scenario: 点击账单编辑已有记录
 - **WHEN** 用户在半屏详情抽屉点击「编辑」

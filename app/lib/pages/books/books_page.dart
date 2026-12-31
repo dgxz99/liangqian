@@ -13,8 +13,7 @@ import '../../theme/icon_catalog.dart';
 import '../../utils/format_utils.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
-import '../config/category_manage_page.dart';
-import '../config/payment_method_manage_page.dart';
+import '../import_bills/import_bills_page.dart';
 
 /// 账本管理页（1:1 对齐 Stitch 第 `09` 屏 `BookManagement.html`）。
 ///
@@ -35,111 +34,329 @@ class BooksPage extends ConsumerWidget {
     return FrostedMeshBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('账本管理'),
-          actions: [
-            IconButton(
-              tooltip: '新建账本',
-              onPressed: () =>
-                  showCreateOrEditBookSheet(context: context, ref: ref),
-              icon: const Icon(FLucideIcons.plus, size: 20),
-            ),
-          ],
-        ),
-        body: Stack(
-          children: [
-            booksAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('加载失败：$e')),
-              data: (books) => ListView.separated(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  8,
-                  16,
-                  96 + MediaQuery.paddingOf(context).bottom,
-                ),
-                itemCount: books.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (ctx, index) {
-                  final book = books[index];
-                  final isActive = book.id == activeBook?.id;
-                  final bookType = BookType.fromDb(book.type);
-                  final stat = ref
-                      .watch(
-                        bookMonthStatProvider((
-                          bookId: book.id,
-                          monthKey: monthKey,
-                        )),
-                      )
-                      .valueOrNull;
-                  return _BookGlassCard(
-                    book: book,
-                    bookType: bookType,
-                    isActive: isActive,
-                    monthNum: monthNum,
-                    monthExpenseCents: stat?.expenseCents ?? 0,
-                    monthBillCount: stat?.billCount ?? 0,
-                    canDelete: books.length > 1,
-                    onTap: () async {
-                      await ref
-                          .read(activeBookIdProvider.notifier)
-                          .selectBook(book.id);
-                      if (ctx.mounted) {
-                        showGlassToast(ctx, message: '已切换到「${book.name}」');
-                      }
-                    },
-                    onAction: (action) async {
-                      switch (action) {
-                        case 'edit':
-                          await showCreateOrEditBookSheet(
-                            context: ctx,
-                            ref: ref,
-                            editingBook: book,
-                          );
-                        case 'categories':
-                          await Navigator.of(ctx).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  CategoryManagePage(bookId: book.id),
+        body: SafeArea(
+          bottom: false,
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  const GlassPageHeader(title: '账本与共享'),
+                  Expanded(
+                    child: booksAsync.when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (e, _) => Center(child: Text('加载失败：$e')),
+                      data: (books) => ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          2,
+                          16,
+                          96 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        itemCount: books.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, index) {
+                          final book = books[index];
+                          final isActive = book.id == activeBook?.id;
+                          final bookType = BookType.fromDb(book.type);
+                          final stat = ref
+                              .watch(
+                                bookMonthStatProvider((
+                                  bookId: book.id,
+                                  monthKey: monthKey,
+                                )),
+                              )
+                              .valueOrNull;
+                          return _BookGlassCard(
+                            book: book,
+                            bookType: bookType,
+                            isActive: isActive,
+                            monthNum: monthNum,
+                            monthExpenseCents: stat?.expenseCents ?? 0,
+                            monthBillCount: stat?.billCount ?? 0,
+                            canDelete: books.length > 1,
+                            onTap: () => showCreateOrEditBookSheet(
+                              context: ctx,
+                              ref: ref,
+                              editingBook: book,
+                            ),
+                            onOpenActions: () => _showBookActionsSheet(
+                              hostContext: ctx,
+                              ref: ref,
+                              book: book,
+                              bookType: bookType,
+                              totalCount: books.length,
                             ),
                           );
-                        case 'payments':
-                          await Navigator.of(ctx).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  PaymentMethodManagePage(bookId: book.id),
-                            ),
-                          );
-                        case 'delete':
-                          await _confirmDeleteBook(
-                            ctx,
-                            ref,
-                            book,
-                            books.length,
-                          );
-                      }
-                    },
-                  );
-                },
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
 
-            // 底部全宽液态玻璃「+ 新建账本」主按钮（对齐 Stitch 第 09 屏）
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 18 + MediaQuery.paddingOf(context).bottom,
-              child: _LiquidPrimaryPillButton(
-                label: '新建账本',
-                icon: FLucideIcons.plus,
-                tokens: tokens,
-                onTap: () =>
-                    showCreateOrEditBookSheet(context: context, ref: ref),
+              // 底部全宽液态玻璃「+ 新建账本」主按钮（对齐 Stitch 第 09 屏）
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 18 + MediaQuery.paddingOf(context).bottom,
+                child: _LiquidPrimaryPillButton(
+                  label: '新建账本',
+                  icon: FLucideIcons.plus,
+                  tokens: tokens,
+                  onTap: () =>
+                      showCreateOrEditBookSheet(context: context, ref: ref),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  /// 弹出第 25 屏「账本操作」紧凑真毛玻璃底部抽屉（替代原生 Material 白框 PopupMenuButton）。
+  Future<void> _showBookActionsSheet({
+    required BuildContext hostContext,
+    required WidgetRef ref,
+    required AccountBookRow book,
+    required BookType bookType,
+    required int totalCount,
+  }) {
+    final canDelete = totalCount > 1;
+    return showFrostedBottomSheet<void>(
+      context: hostContext,
+      builder: (sheetCtx) {
+        final tokens = sheetCtx.lqTokens;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 1. 顶部账本摘要头 + 右侧圆钮关闭
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Row(
+                  children: [
+                    BookCoverWidget(
+                      coverAssetId: book.coverAssetId,
+                      sortOrder: book.sortOrder,
+                      size: 44,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            book.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: bookType == BookType.shared
+                                  ? tokens.accentSoft
+                                  : (tokens.isDark
+                                        ? const Color(0x33FFFFFF)
+                                        : const Color(0xB3FFFFFF)),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: bookType == BookType.shared
+                                    ? tokens.accent.withValues(alpha: 0.28)
+                                    : tokens.cardBorder,
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              bookType == BookType.shared ? '共享' : '个人',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: bookType == BookType.shared
+                                    ? tokens.accent
+                                    : tokens.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => Navigator.of(sheetCtx).pop(),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: tokens.isDark
+                              ? const Color(0x40FFFFFF)
+                              : const Color(0xB8FFFFFF),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: tokens.cardBorder,
+                            width: 0.8,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          FLucideIcons.x,
+                          size: 16,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 2. 中段内嵌微透圆角分组卡（1:1 对齐 Stitch 第 25 屏：编辑账本 / 成员与邀请[仅共享] / 导入导出）
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: tokens.isDark
+                        ? const [Color(0x9E222A36), Color(0x82161C26)]
+                        : const [Color(0xC2FFFFFF), Color(0x99FFFFFF)],
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: tokens.isDark
+                        ? const Color(0x1CFFFFFF)
+                        : const Color(0xEBFFFFFF),
+                    width: 1,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    _BookActionRow(
+                      icon: FLucideIcons.pencil,
+                      iconColor: tokens.accent,
+                      label: '编辑账本',
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        showCreateOrEditBookSheet(
+                          context: hostContext,
+                          ref: ref,
+                          editingBook: book,
+                        );
+                      },
+                    ),
+                    if (bookType == BookType.shared) ...[
+                      Divider(
+                        height: 1,
+                        thickness: 0.6,
+                        indent: 56,
+                        endIndent: 16,
+                        color: tokens.divider,
+                      ),
+                      _BookActionRow(
+                        icon: FLucideIcons.users,
+                        iconColor: const Color(0xFF2563EB),
+                        label: '成员与邀请',
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          showGlassToast(
+                            hostContext,
+                            message: '多人云共享将在后续版本开放',
+                            icon: FLucideIcons.users,
+                          );
+                        },
+                      ),
+                    ],
+                    Divider(
+                      height: 1,
+                      thickness: 0.6,
+                      indent: 56,
+                      endIndent: 16,
+                      color: tokens.divider,
+                    ),
+                    _BookActionRow(
+                      icon: FLucideIcons.arrowLeftRight,
+                      iconColor: const Color(0xFFD97706),
+                      label: '导入 / 导出',
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        Navigator.of(hostContext).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ImportBillsPage(initialBookId: book.id),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // 3. 底部拉开 12px 视觉隔离的柔和淡玫红轻玻璃「删除账本」按钮
+              Opacity(
+                opacity: canDelete ? 1.0 : 0.45,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: canDelete
+                        ? () {
+                            Navigator.of(sheetCtx).pop();
+                            _confirmDeleteBook(
+                              hostContext,
+                              ref,
+                              book,
+                              totalCount,
+                            );
+                          }
+                        : null,
+                    child: Container(
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: tokens.deleteSoftBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: tokens.deleteSoftBorder,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            FLucideIcons.trash2,
+                            size: 16,
+                            color: tokens.deleteSoftText,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            canDelete ? '删除账本' : '唯一账本不可删除',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.deleteSoftText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -174,6 +391,72 @@ class BooksPage extends ConsumerWidget {
   }
 }
 
+class _BookActionRow extends StatelessWidget {
+  const _BookActionRow({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.lqTokens;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(
+                    alpha: tokens.isDark ? 0.22 : 0.14,
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: tokens.isDark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.85),
+                    width: 0.8,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 15.5, color: iconColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ),
+              Icon(
+                FLucideIcons.chevronRight,
+                size: 16,
+                color: tokens.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 账本管理页双层结构玻璃卡片（对齐 Stitch 第 09 屏）。
 class _BookGlassCard extends StatelessWidget {
   const _BookGlassCard({
@@ -185,7 +468,7 @@ class _BookGlassCard extends StatelessWidget {
     required this.monthBillCount,
     required this.canDelete,
     required this.onTap,
-    required this.onAction,
+    required this.onOpenActions,
   });
 
   final AccountBookRow book;
@@ -196,7 +479,7 @@ class _BookGlassCard extends StatelessWidget {
   final int monthBillCount;
   final bool canDelete;
   final VoidCallback onTap;
-  final ValueChanged<String> onAction;
+  final VoidCallback onOpenActions;
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +496,7 @@ class _BookGlassCard extends StatelessWidget {
           : null,
       child: FrostedSurfaceCard(
         borderRadius: 22,
-        padding: const EdgeInsets.fromLTRB(16, 15, 10, 15),
+        padding: const EdgeInsets.all(16),
         onTap: onTap,
         child: Column(
           children: [
@@ -274,62 +557,77 @@ class _BookGlassCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isActive) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.accentSoft,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: tokens.accent.withValues(alpha: 0.28),
-                        width: 0.8,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (isActive) ...[
+                      Container(
+                        height: 26,
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        decoration: BoxDecoration(
+                          color: tokens.accentSoft,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: tokens.accent.withValues(alpha: 0.28),
+                            width: 0.8,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: tokens.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '当前',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: tokens.accent,
+                                height: 1.1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
+                      const SizedBox(width: 6),
+                    ],
+                    // 对齐第 09/25 屏：28×28 轻玻璃 `⋯` 圆钮，与左侧「当前」胶囊水平中线严格对齐
+                    Semantics(
+                      label: '更多账本操作',
+                      button: true,
+                      child: GestureDetector(
+                        onTap: onOpenActions,
+                        child: Container(
+                          width: 28,
+                          height: 28,
                           decoration: BoxDecoration(
-                            color: tokens.accent,
+                            color: tokens.isDark
+                                ? const Color(0x3DFFFFFF)
+                                : const Color(0xB8FFFFFF),
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: tokens.cardBorder,
+                              width: 0.8,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            FLucideIcons.ellipsis,
+                            size: 16,
+                            color: tokens.textSecondary,
                           ),
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '当前',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.accent,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                PopupMenuButton<String>(
-                  icon: Icon(
-                    FLucideIcons.ellipsis,
-                    size: 18,
-                    color: tokens.textSecondary,
-                  ),
-                  onSelected: onAction,
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'edit', child: Text('编辑')),
-                    const PopupMenuItem(
-                      value: 'categories',
-                      child: Text('分类管理'),
-                    ),
-                    const PopupMenuItem(value: 'payments', child: Text('支付方式')),
-                    PopupMenuItem(
-                      value: 'delete',
-                      enabled: canDelete,
-                      child: const Text('删除账本'),
+                      ),
                     ),
                   ],
                 ),
@@ -371,10 +669,7 @@ class _BookGlassCard extends StatelessWidget {
                   ),
                   TabularText(
                     '$monthNum月 · $monthBillCount笔',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: tokens.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 12, color: tokens.textSecondary),
                   ),
                 ],
               ),
@@ -675,9 +970,10 @@ class _CreateOrEditBookSheetBodyState
           return FadeTransition(
             opacity: animation,
             child: SlideTransition(
-              position: Tween(begin: beginOffset, end: Offset.zero).animate(
-                animation,
-              ),
+              position: Tween(
+                begin: beginOffset,
+                end: Offset.zero,
+              ).animate(animation),
               child: child,
             ),
           );
@@ -1550,7 +1846,9 @@ class _InlineMediaActionButton extends StatelessWidget {
                 : const Color(0xECF8FCFB),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: tokens.accent.withValues(alpha: tokens.isDark ? 0.34 : 0.24),
+              color: tokens.accent.withValues(
+                alpha: tokens.isDark ? 0.34 : 0.24,
+              ),
               width: 1.0,
             ),
             boxShadow: [

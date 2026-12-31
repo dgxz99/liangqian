@@ -74,7 +74,7 @@ class CategoryRepository {
     return query.get();
   }
 
-  /// 界面层防重检查：判断同账本同收支方向下是否已有同名未删除分类。
+  /// 界面层防重检查：判断同账本同收支方向下是否已有同名有效分类。
   Future<bool> hasDuplicateName({
     required String accountBookId,
     required TransactionType type,
@@ -85,7 +85,7 @@ class CategoryRepository {
     final rows = await getCategories(
       accountBookId: accountBookId,
       type: type,
-      includeArchived: true,
+      includeArchived: false,
     );
     return rows.any((c) => c.name.trim() == trimmed && c.id != excludeId);
   }
@@ -114,19 +114,21 @@ class CategoryRepository {
     final now = clock.nowUtcMs();
     final id = idGenerator.nextId();
 
-    await db.into(db.categories).insert(
-      CategoriesCompanion.insert(
-        id: id,
-        accountBookId: accountBookId,
-        transactionType: transactionType.dbValue,
-        name: trimmed,
-        iconKey: iconKey,
-        colorKey: Value(colorKey.key),
-        sortOrder: Value(nextSort),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    await db
+        .into(db.categories)
+        .insert(
+          CategoriesCompanion.insert(
+            id: id,
+            accountBookId: accountBookId,
+            transactionType: transactionType.dbValue,
+            name: trimmed,
+            iconKey: iconKey,
+            colorKey: Value(colorKey.key),
+            sortOrder: Value(nextSort),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
 
     await outboxWriter.recordIfCloud(
       accountBookId: accountBookId,
@@ -201,10 +203,7 @@ class CategoryRepository {
     await (db.update(
       db.categories,
     )..where((t) => t.id.equals(categoryId))).write(
-      CategoriesCompanion(
-        isArchived: Value(isArchived),
-        updatedAt: Value(now),
-      ),
+      CategoriesCompanion(isArchived: Value(isArchived), updatedAt: Value(now)),
     );
 
     await outboxWriter.recordIfCloud(
@@ -214,6 +213,31 @@ class CategoryRepository {
       opType: SyncOpType.upsert,
       payload: {'id': categoryId, 'is_archived': isArchived},
     );
+  }
+
+  /// 统计当前仍有未删除历史账单引用该分类的数量。
+  Future<int> countBillsUsingCategory(String categoryId) async {
+    final countExp = db.bills.id.count();
+    final query = db.selectOnly(db.bills)
+      ..addColumns([countExp])
+      ..where(
+        db.bills.categoryId.equals(categoryId) & db.bills.deletedAt.isNull(),
+      );
+    final row = await query.getSingle();
+    return row.read(countExp) ?? 0;
+  }
+
+  /// 前台统一「删除」语义：无关联账单时软删除；有关联历史账单时自动归档隐藏以保护历史明细与统计。
+  ///
+  /// 返回 `true` 表示走了归档保护，`false` 表示已直接软删除。
+  Future<bool> deleteOrArchiveCategory(String categoryId) async {
+    final billCount = await countBillsUsingCategory(categoryId);
+    if (billCount > 0) {
+      await setArchived(categoryId, true);
+      return true;
+    }
+    await softDeleteCategory(categoryId);
+    return false;
   }
 
   /// 软删除分类（写入 `deleted_at` 墓碑，不破坏历史账单外键引用）。

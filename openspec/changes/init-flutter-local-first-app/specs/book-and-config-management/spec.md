@@ -33,19 +33,19 @@ The client application SHALL allow setting a book's monthly budget either as the
 - **THEN** 对应预算记录写入软删除墓碑，明细首页预算进度条立即回退至默认预算或展示“未设置月度预算”引导
 
 ### Requirement: 按账本隔离的单层扁平分类、语义色板与解耦图标注册表
-The client application SHALL manage flat single-level `expense` and `income` categories per book via a half-screen frosted editor drawer (live preview, name, 8 semantic `color_key` dots, 5-column pure icon grid without labels), supporting sorting, archiving (`is_archived`), soft deletion, and decoupled `CategoryIconWidget`/`PaymentIconWidget` icon registries with external SVG fallback.
+The client application SHALL manage flat single-level `expense` and `income` categories per book with a book-scoped header switcher, a half-screen frosted editor drawer (8 semantic colors, 5-column pure icon grid), compact row actions (`编辑` / `删除` / drag reorder), unified delete with automatic history-preserving archival (`is_archived = true`), and decoupled `CategoryIconWidget`/`PaymentIconWidget` icon registries.
 
-#### Scenario: 停用分类不影响历史账单与统计
-- **WHEN** 用户将某已有历史账单引用的分类设为停用（`is_archived = true`）
-- **THEN** 该分类不再出现在「记一笔」页面的分类选择网格中，但明细列表与统计页面仍完整显示该分类的名称、图标与语义色，且用户可在管理页重新启用
+#### Scenario: 前台删除已关联历史账单的分类时自动归档保护历史记录
+- **WHEN** 用户在分类管理页点击某已有历史账单引用分类的红色删除图标并在二次确认弹窗中确认删除
+- **THEN** 弹窗提示历史账单与统计仍保留原分类展示、新记账不再显示；确认后底层自动写入 `is_archived = true` 将该分类从管理页与「记一笔」网格隐藏，而明细列表与统计页面仍完整显示原分类名称、图标与语义色
 
 #### Scenario: 分类语义色随深浅色主题自适应
 - **WHEN** 用户在分类管理半屏抽屉中为分类指定 8 组语义色板中的任一 `color_key`（如 `orange`、`teal`、`violet`）
 - **THEN** 客户端根据当前浅色或深色模式自动映射对应的微透玻璃底色与高对比前景图标色
 
 ### Requirement: 按账本隔离的轻量支付方式管理
-The client application SHALL manage book-scoped lightweight payment methods (`payment_methods`) via a half-screen frosted editor drawer (name, 8-color palette, 5-column pure icon grid, and default payment method toggle), supporting custom ordering, archiving (`is_archived`), and soft deletion, without introducing asset account balances or internal transfers.
+The client application SHALL manage book-scoped lightweight payment methods (`payment_methods`) via a compact book-scoped header pill and a half-screen frosted editor drawer (name, 8-color palette, 5-column pure icon grid, and default payment method toggle), supporting custom ordering and unified delete semantics (auto-archiving `is_archived = true` when referenced by historical bills, soft-deleting otherwise), without introducing asset account balances or internal transfers.
 
-#### Scenario: 自定义与停用支付方式
-- **WHEN** 用户在当前账本新增支付方式（如“招行信用卡”）或停用已有支付方式（如“现金”）
-- **THEN** 新增支付方式立即在记一笔支付方式抽屉与搜索筛选中可选；已停用支付方式在新记账抽屉中隐藏但历史账单仍正常显示
+#### Scenario: 自定义与删除支付方式
+- **WHEN** 用户在当前账本新增支付方式（如“招行信用卡”）或删除已有支付方式（如“现金”）
+- **THEN** 新增支付方式立即在记一笔支付方式抽屉与搜索筛选中可选；删除已有历史账单引用的支付方式时自动归档保护，新记账抽屉中隐藏但历史账单仍正常显示

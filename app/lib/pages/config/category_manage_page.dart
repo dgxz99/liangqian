@@ -9,9 +9,11 @@ import '../../theme/app_theme.dart';
 import '../../theme/icon_catalog.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
+import 'scoped_book_header_pill.dart';
 
-/// 按账本隔离的单层扁平分类管理页（对齐 `docs/DESIGN.md` 第 08 屏）。
+/// 按账本隔离的单层扁平分类管理页（对齐 `docs/DESIGN.md` 第 08 / 30 屏）。
 ///
+/// 顶栏内置紧凑账本快切胶囊（仅切本页目标账本，不影响首页）；
 /// 新建/编辑分类采用半屏真毛玻璃抽屉：实时预览块 + 名称输入 + 8 组语义色板 + 5 列纯图标网格。
 class CategoryManagePage extends ConsumerStatefulWidget {
   const CategoryManagePage({
@@ -29,210 +31,323 @@ class CategoryManagePage extends ConsumerStatefulWidget {
 
 class _CategoryManagePageState extends ConsumerState<CategoryManagePage> {
   late TransactionType _type;
+  late String _currentBookId;
+  List<String>? _optimisticIds;
+  String? _optimisticScopeKey;
 
   @override
   void initState() {
     super.initState();
     _type = widget.initialType;
+    _currentBookId = widget.bookId;
+  }
+
+  List<CategoryRow> _resolveOrderedList(
+    List<CategoryRow> streamList,
+    String scopeKey,
+  ) {
+    final ids = _optimisticIds;
+    if (ids == null || _optimisticScopeKey != scopeKey) {
+      return streamList;
+    }
+    if (ids.length != streamList.length) {
+      return streamList;
+    }
+    final byId = {for (final item in streamList) item.id: item};
+    if (!ids.every(byId.containsKey)) {
+      return streamList;
+    }
+    // 当 Drift 流已经追平目标顺序时，无需再维持乐观缓存
+    var alreadySynced = true;
+    for (var i = 0; i < ids.length; i++) {
+      if (streamList[i].id != ids[i]) {
+        alreadySynced = false;
+        break;
+      }
+    }
+    if (alreadySynced) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _optimisticIds == ids) {
+          setState(() {
+            _optimisticIds = null;
+            _optimisticScopeKey = null;
+          });
+        }
+      });
+      return streamList;
+    }
+    return [for (final id in ids) byId[id]!];
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.lqTokens;
+    final scopeKey = '$_currentBookId|${_type.dbValue}';
     final categoriesAsync = ref.watch(
       bookCategoriesProvider((
-        bookId: widget.bookId,
+        bookId: _currentBookId,
         type: _type,
-        includeArchived: true,
+        includeArchived: false,
       )),
     );
+
+    final deleteIconColor = tokens.isDark
+        ? const Color(0xDBFB7185)
+        : const Color(0xCCE11D48);
 
     return FrostedMeshBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('分类管理'),
-          actions: [
-            IconButton(
-              tooltip: '新增分类',
-              onPressed: () => _showCategoryEditorSheet(context),
-              icon: const Icon(FLucideIcons.plus, size: 20),
-            ),
-          ],
-        ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: FrostedSegmentedTabs<TransactionType>(
-                items: TransactionType.values,
-                selected: _type,
-                labelBuilder: (t) => '${t.label}分类',
-                onSelected: (t) => setState(() => _type = t),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              GlassPageHeader(
+                title: '分类管理',
+                subtitle: ScopedBookHeaderPill(
+                  selectedBookId: _currentBookId,
+                  statsMode: ScopedBookStatsMode.categories,
+                  onSelectBook: (nextId) => setState(() {
+                    _currentBookId = nextId;
+                    _optimisticIds = null;
+                    _optimisticScopeKey = null;
+                  }),
+                ),
+                trailing: GlassCircleActionButton(
+                  tooltip: '新增分类',
+                  icon: FLucideIcons.plus,
+                  iconColor: tokens.accent,
+                  onTap: () => _showCategoryEditorSheet(context),
+                ),
               ),
-            ),
-            Expanded(
-              child: categoriesAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('加载失败：$e')),
-                data: (all) {
-                  final activeList = all.where((c) => !c.isArchived).toList();
-                  final archivedList = all.where((c) => c.isArchived).toList();
-
-                  if (all.isEmpty) {
-                    return Center(
-                      child: Text(
-                        '暂无${_type.label}分类',
-                        style: TextStyle(color: tokens.textSecondary),
-                      ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+                child: FrostedSegmentedTabs<TransactionType>(
+                  items: TransactionType.values,
+                  selected: _type,
+                  labelBuilder: (t) => '${t.label}分类',
+                  onSelected: (t) => setState(() {
+                    _type = t;
+                    _optimisticIds = null;
+                    _optimisticScopeKey = null;
+                  }),
+                ),
+              ),
+              Expanded(
+                child: categoriesAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(child: Text('加载失败：$e')),
+                  data: (streamList) {
+                    final activeList = _resolveOrderedList(
+                      streamList,
+                      scopeKey,
                     );
-                  }
+                    if (activeList.isEmpty) {
+                      return Center(
+                        child: Text(
+                          '暂无${_type.label}分类',
+                          style: TextStyle(color: tokens.textSecondary),
+                        ),
+                      );
+                    }
 
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
-                    children: [
-                      if (activeList.isNotEmpty)
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
+                      children: [
                         FrostedSurfaceCard(
-                          borderRadius: 22,
-                          child: ReorderableListView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: activeList.length,
-                            onReorderItem: (oldIndex, newIndex) async {
-                              final reordered = [...activeList];
-                              final moved = reordered.removeAt(oldIndex);
-                              reordered.insert(newIndex, moved);
-                              await ref
-                                  .read(categoryRepositoryProvider)
-                                  .reorderCategories(
-                                    reordered.map((c) => c.id).toList(),
-                                  );
-                            },
-                            itemBuilder: (ctx, index) {
-                              final cat = activeList[index];
-                              return ListTile(
-                                key: ValueKey(cat.id),
-                                leading: CategoryIconWidget(
-                                  iconKey: cat.iconKey,
-                                  colorKey: cat.colorKey,
-                                  size: 38,
-                                  iconSize: 19,
-                                ),
-                                title: Text(
-                                  cat.name,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: tokens.textPrimary,
-                                  ),
-                                ),
-                                trailing: Row(
+                          borderRadius: 24,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: ReorderableListView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              buildDefaultDragHandles: false,
+                              proxyDecorator: (child, index, animation) {
+                                return AnimatedBuilder(
+                                  animation: animation,
+                                  builder: (ctx, _) {
+                                    final t = Curves.easeOutCubic.transform(
+                                      animation.value,
+                                    );
+                                    return Transform.scale(
+                                      scale: 1.0 + 0.016 * t,
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: tokens.isDark
+                                                ? const Color(0xE8222B38)
+                                                : const Color(0xEDFFFFFF),
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            border: Border.all(
+                                              color: tokens.isDark
+                                                  ? const Color(0x28FFFFFF)
+                                                  : const Color(0xF5FFFFFF),
+                                              width: 1,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: tokens.accent.withValues(
+                                                  alpha: 0.16 * t,
+                                                ),
+                                                blurRadius: 18 * t,
+                                                offset: Offset(0, 8 * t),
+                                              ),
+                                            ],
+                                          ),
+                                          child: child,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                              itemCount: activeList.length,
+                              onReorderItem: (oldIndex, newIndex) async {
+                                final reordered = [...activeList];
+                                final moved = reordered.removeAt(oldIndex);
+                                reordered.insert(newIndex, moved);
+                                final nextIds = reordered
+                                    .map((c) => c.id)
+                                    .toList();
+                                // 同步乐观更新本地顺序，消除等待 SQLite 流刷新时的 1 帧回弹闪烁
+                                setState(() {
+                                  _optimisticIds = nextIds;
+                                  _optimisticScopeKey = scopeKey;
+                                });
+                                await ref
+                                    .read(categoryRepositoryProvider)
+                                    .reorderCategories(nextIds);
+                              },
+                              itemBuilder: (ctx, index) {
+                                final cat = activeList[index];
+                                return Column(
+                                  key: ValueKey(cat.id),
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    IconButton(
-                                      tooltip: '编辑',
-                                      icon: const Icon(
-                                        FLucideIcons.pencil,
-                                        size: 16,
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
                                       ),
-                                      onPressed: () => _showCategoryEditorSheet(
-                                        ctx,
-                                        editing: cat,
+                                      child: Row(
+                                        children: [
+                                          CategoryIconWidget(
+                                            iconKey: cat.iconKey,
+                                            colorKey: cat.colorKey,
+                                            size: 36,
+                                            iconSize: 18,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              cat.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                                color: tokens.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          // 紧凑 32×32 轻触三连操作：编辑 / 删除(珊瑚玫红) / 拖拽手柄（对齐 Stitch 第 30 屏）
+                                          _CompactRowActionButton(
+                                            label: '编辑',
+                                            icon: FLucideIcons.pencil,
+                                            color: tokens.textSecondary,
+                                            onTap: () =>
+                                                _showCategoryEditorSheet(
+                                                  ctx,
+                                                  editing: cat,
+                                                ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          _CompactRowActionButton(
+                                            label: '删除',
+                                            icon: FLucideIcons.trash2,
+                                            color: deleteIconColor,
+                                            onTap: () => _confirmDeleteCategory(
+                                              ctx,
+                                              cat,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          ReorderableDragStartListener(
+                                            index: index,
+                                            child: SizedBox(
+                                              width: 24,
+                                              height: 32,
+                                              child: Center(
+                                                child: Icon(
+                                                  FLucideIcons.gripVertical,
+                                                  size: 15,
+                                                  color: tokens.textTertiary
+                                                      .withValues(alpha: 0.55),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    IconButton(
-                                      tooltip: '停用',
-                                      icon: const Icon(
-                                        FLucideIcons.archive,
-                                        size: 16,
+                                    if (index < activeList.length - 1)
+                                      Divider(
+                                        height: 1,
+                                        thickness: 0.6,
+                                        indent: 62,
+                                        endIndent: 14,
+                                        color: tokens.divider,
                                       ),
-                                      onPressed: () => ref
-                                          .read(categoryRepositoryProvider)
-                                          .setArchived(cat.id, true),
-                                    ),
-                                    Icon(
-                                      FLucideIcons.gripVertical,
-                                      size: 16,
-                                      color: tokens.textTertiary,
-                                    ),
                                   ],
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      if (archivedList.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                          child: Text(
-                            '已停用',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.textSecondary,
+                                );
+                              },
                             ),
                           ),
                         ),
-                        FrostedSurfaceCard(
-                          borderRadius: 22,
-                          child: Column(
-                            children: [
-                              for (var i = 0; i < archivedList.length; i++)
-                                GlassTileRow(
-                                  leading: Opacity(
-                                    opacity: 0.6,
-                                    child: CategoryIconWidget(
-                                      iconKey: archivedList[i].iconKey,
-                                      colorKey: archivedList[i].colorKey,
-                                      size: 36,
-                                      iconSize: 18,
-                                    ),
-                                  ),
-                                  title: archivedList[i].name,
-                                  showDivider: i < archivedList.length - 1,
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      FButton(
-                                        variant: .ghost,
-                                        size: .xs,
-                                        mainAxisSize: .min,
-                                        onPress: () => ref
-                                            .read(categoryRepositoryProvider)
-                                            .setArchived(
-                                              archivedList[i].id,
-                                              false,
-                                            ),
-                                        child: const Text('重新启用'),
-                                      ),
-                                      IconButton(
-                                        tooltip: '删除',
-                                        icon: Icon(
-                                          FLucideIcons.trash2,
-                                          size: 16,
-                                          color: tokens.dangerColor,
-                                        ),
-                                        onPressed: () => ref
-                                            .read(categoryRepositoryProvider)
-                                            .softDeleteCategory(
-                                              archivedList[i].id,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
                       ],
-                    ],
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Future<void> _confirmDeleteCategory(
+    BuildContext context,
+    CategoryRow cat,
+  ) async {
+    final repo = ref.read(categoryRepositoryProvider);
+    final billCount = await repo.countBillsUsingCategory(cat.id);
+    if (!context.mounted) return;
+
+    final message = billCount > 0
+        ? '「${cat.name}」已关联 $billCount 笔历史账单，历史账单与统计仍保留原分类展示，新记账不再显示。'
+        : '确定删除分类「${cat.name}」？';
+
+    final confirmed = await showGlassConfirmDialog(
+      context: context,
+      title: '删除分类',
+      message: message,
+      confirmLabel: '删除',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    await repo.deleteOrArchiveCategory(cat.id);
+    if (!context.mounted) return;
+    showGlassToast(
+      context,
+      message: '已删除「${cat.name}」',
+      icon: FLucideIcons.trash2,
     );
   }
 
@@ -243,7 +358,7 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage> {
     return showFrostedBottomSheet<void>(
       context: context,
       builder: (_) => _CategoryEditorSheetBody(
-        bookId: widget.bookId,
+        bookId: _currentBookId,
         type: _type,
         editing: editing,
       ),
@@ -455,6 +570,41 @@ class _CategoryEditorSheetBodyState
             child: Text(editing == null ? '添加' : '保存'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 紧凑 `32×32` 行尾图标操作钮（无桌面灰色 Tooltip，替代原生 `48×48` 过宽 IconButton）。
+class _CompactRowActionButton extends StatelessWidget {
+  const _CompactRowActionButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: label,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Center(child: Icon(icon, size: 16, color: color)),
+          ),
+        ),
       ),
     );
   }

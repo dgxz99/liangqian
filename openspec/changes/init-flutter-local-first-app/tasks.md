@@ -33,17 +33,17 @@
 
 ## 6. 本地实时统计图表与多条件搜索
 
-- [ ] 6.1 在 `app/lib/data/repositories/analytics_search_repository.dart` 实现 100% 本地 Drift SQL 实时聚合查询（按月/按年 × 支出/收入的 KPI 总计/均值/笔数、按日/按月趋势分桶、分类汇总排行、分类明细下钻查询）与多条件全文检索（匹配备注、商户、分类名、支付方式名并叠加收支/支付方式筛选及实时汇总），编写内存库单元测试验证月/年聚合、跨年边界、已停用分类在历史统计中的保留及多条件搜索汇总准确性
-- [ ] 6.2 在 `app/lib/pages/analytics/` 实现统计页（`按月/按年`、月/年切换、`支出/收入` 切换、KPI 三格卡、自研可点击高亮浮标趋势柱状图、语义色分类环形图、降序排行榜与点击分类下钻明细页），编写 Widget 测试验证周期切换、柱体点击浮标与下钻页删除后返回实时刷新
-- [ ] 6.3 在 `app/lib/pages/search/` 实现本地搜索页（实时关键词检索、收支与支付方式筛选胶囊、顶部命中笔数与收支总额汇总、点击结果打开半屏详情抽屉），编写 Widget 测试验证关键词与筛选胶囊组合命中及汇总更新
+- [x] 6.1 在 `app/lib/data/repositories/analytics_search_repository.dart` 实现 100% 本地 Drift SQL 实时聚合查询（按月/按年 × 支出/收入的 KPI 总计/均值/笔数、按日/按月趋势分桶、分类汇总排行、分类明细下钻查询）与多条件全文检索（匹配备注、商户、分类名、支付方式名并叠加收支/支付方式筛选及实时汇总），编写内存库单元测试验证月/年聚合、跨年边界、已停用分类在历史统计中的保留及多条件搜索汇总准确性
+- [x] 6.2 在 `app/lib/pages/analytics/` 实现统计页（`按月/按年`、月/年切换、`支出/收入` 切换、KPI 三格卡、自研可点击高亮浮标趋势柱状图、语义色分类环形图、降序排行榜与点击分类下钻明细页），编写 Widget 测试验证周期切换、柱体点击浮标与下钻页删除后返回实时刷新
+- [x] 6.3 在 `app/lib/pages/search/` 实现本地搜索页（实时关键词检索、收支与支付方式筛选胶囊、顶部命中笔数与收支总额汇总、点击结果打开半屏详情抽屉），编写 Widget 测试验证关键词与筛选胶囊组合命中及汇总更新
 
 ## 7. 第三方账单两阶段导入与批次撤销
 
-- [ ] 7.1 在 `app/lib/services/import_adapters/` 实现纯 Dart 三源账单适配器（`XiaomiWalletCsvAdapter`、`SharkAccountingCsvAdapter`、`GenericCsvAdapter`），支持 UTF-8/BOM 剥离、动态表头识别、金额清洗转整数分、`dedup_hash` 指纹计算与异常/非收支行跳过统计，并编写单元测试覆盖三类样例 CSV、异常格式与重复指纹计算
-- [ ] 7.2 在 `app/lib/data/repositories/import_repository.dart` 实现两阶段导入映射引擎与事务落库/整批撤销（自动名称与别名匹配目标账本分类/支付方式、确认导入时原子新建用户勾选的缺失分类/支付方式并基于 `dedup_hash` 去重写入 `import_batches` 与 `bills`；一键撤销时原子软删除关联账单并写入 `rolled_back_at`），编写内存 Drift 单元测试验证防重跳过计数与整批撤销彻底回退统计与流水
-- [ ] 7.3 在 `app/lib/pages/import_bills/` 实现第三方导入向导界面（选择来源与本地 CSV 文件 -> 分类与支付方式映射预览、支持改选映射或一键新建 -> 确认导入结果摘要 -> 导入批次历史列表与二次确认一键整批撤销），编写 Widget 测试验证两阶段映射预览、提交与批次撤销交互
+- [x] 7.1 在 `app/lib/services/import_adapters/` 实现纯 Dart 三源账单适配器（`XiaomiWalletCsvAdapter`、`SharkAccountingCsvAdapter`、`GenericCsvAdapter`），支持 UTF-8/BOM 剥离、动态表头识别、金额清洗转整数分、`dedup_hash` 指纹计算与异常/非收支行跳过统计，并编写单元测试覆盖三类样例 CSV、异常格式与重复指纹计算
+- [x] 7.2 在 `app/lib/data/repositories/import_repository.dart` 实现两阶段导入映射引擎与事务落库/整批撤销（自动名称与别名匹配目标账本分类/支付方式、确认导入时原子新建用户勾选的缺失分类/支付方式并基于 `dedup_hash` 去重写入 `import_batches` 与 `bills`；一键撤销时原子软删除关联账单并写入 `rolled_back_at`），编写内存 Drift 单元测试验证防重跳过计数与整批撤销彻底回退统计与流水
+- [x] 7.3 在 `app/lib/pages/import_bills/` 实现第三方导入向导界面（选择来源与本地 CSV 文件 -> 分类与支付方式映射预览、支持改选映射或一键新建 -> 确认导入结果摘要 -> 导入批次历史列表与二次确认一键整批撤销），编写 Widget 测试验证两阶段映射预览、提交与批次撤销交互
 
 ## 8. 端到端集成验证与构建检查
 
-- [ ] 8.1 在 `app/` 目录运行 `fvm dart analyze` 与全量 `fvm flutter test`，修复所有静态分析告警与测试失败，确保全量单测与 Widget 测试 100% 通过
-- [ ] 8.2 执行 `fvm flutter build apk --debug` 构建校验，在 `pixel7_api35` Android 模拟器中安装运行并验证核心记账/统计/搜索/导入主链路冒烟，同时复核 `git status` 确认未改动 `server/` 与 `deploy/`、根目录 `assets/logo/` 仅余海盐青瓷三件套
+- [x] 8.1 在 `app/` 目录运行 `fvm dart analyze` 与全量 `fvm flutter test`，修复所有静态分析告警与测试失败，确保全量单测与 Widget 测试 100% 通过
+- [x] 8.2 执行 `fvm flutter build apk --debug` 构建校验，在 `pixel7_api35` Android 模拟器中安装运行并验证核心记账/统计/搜索/导入主链路冒烟，同时复核 `git status` 确认未改动 `server/` 与 `deploy/`、根目录 `assets/logo/` 仅余海盐青瓷三件套
