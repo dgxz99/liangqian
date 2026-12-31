@@ -11,6 +11,7 @@ import '../../services/book_templates.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/icon_catalog.dart';
 import '../../utils/format_utils.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
 import '../import_bills/import_bills_page.dart';
@@ -776,7 +777,7 @@ class _CreateOrEditBookSheetBody extends ConsumerStatefulWidget {
 
 class _CreateOrEditBookSheetBodyState
     extends ConsumerState<_CreateOrEditBookSheetBody> {
-  static const int _maxNameLen = 16;
+  static const int _maxNameLen = InputLimits.bookNameUiMax;
 
   late final TextEditingController _nameCtrl;
   late BookType _bookType;
@@ -1155,6 +1156,9 @@ class _CreateOrEditBookSheetBodyState
                         child: TextField(
                           controller: _nameCtrl,
                           maxLength: _maxNameLen,
+                          inputFormatters: InputLimits.singleLineFormatters(
+                            _maxNameLen,
+                          ),
                           onChanged: (value) {
                             setState(() {
                               if (value.trim().isNotEmpty) {

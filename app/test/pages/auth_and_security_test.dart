@@ -56,10 +56,15 @@ void main() {
     expect(AuthSession.maskEmail('ab@x.io'), 'a***@x.io');
     expect(AuthSession.isValidEmail('lin@example.com'), isTrue);
     expect(AuthSession.isValidEmail('not-an-email'), isFalse);
+    expect(AuthSession.isValidEmail('${'a' * 245}@example.com'), isFalse);
     expect(AuthSession.isValidPassword('abc12345'), isTrue);
+    expect(AuthSession.isValidPassword('Pass@2026!'), isTrue);
     expect(AuthSession.isValidPassword('12345678'), isFalse);
     expect(AuthSession.isValidPassword('abcdefgh'), isFalse);
     expect(AuthSession.isValidPassword('a1b2c3'), isFalse);
+    expect(AuthSession.isValidPassword('abc 12345'), isFalse);
+    expect(AuthSession.isValidPassword('密码abc1234'), isFalse);
+    expect(AuthSession.isValidPassword('ａｂｃ12345'), isFalse);
     expect(AuthSession.isValidEmailCode('123456'), isTrue);
     expect(AuthSession.isValidEmailCode('12345'), isFalse);
   });

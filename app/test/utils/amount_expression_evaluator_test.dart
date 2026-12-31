@@ -100,7 +100,7 @@ void main() {
       expect(calc.expression, '40');
     });
 
-    test('拦截零值与负数算式，禁止非正数收口保存', () {
+    test('拦截零值、负数及超出 ¥999,999,999.99 上限的连加算式', () {
       final calc = AmountExpressionEvaluator('10-15');
       expect(calc.evaluateCents(), -500);
       expect(calc.isPositiveValid, isFalse);
@@ -109,6 +109,13 @@ void main() {
       final zero = AmountExpressionEvaluator('5.5-5.5');
       expect(zero.evaluateCents(), 0);
       expect(zero.isPositiveValid, isFalse);
+
+      final overflow = AmountExpressionEvaluator('999999999+1');
+      expect(overflow.isExceedingMax, isTrue);
+      expect(overflow.isPositiveValid, isFalse);
+      expect(overflow.evaluateInPlace(), isFalse);
+      overflow.inputOperator('+');
+      expect(overflow.expression, '999999999+1');
     });
 
     test('setFromCents 精确回填整数分金额', () {

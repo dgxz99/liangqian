@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liangqian/utils/format_utils.dart';
 import 'package:liangqian/utils/id_generator.dart';
+import 'package:liangqian/utils/input_limits.dart';
 
 void main() {
   group('UuidV7Generator', () {
@@ -52,11 +53,48 @@ void main() {
       expect(MoneyFormatter.parseYuanToCents(''), isNull);
       expect(MoneyFormatter.parseYuanToCents('.'), isNull);
       expect(MoneyFormatter.parseYuanToCents('-.'), isNull);
+      expect(MoneyFormatter.parseYuanToCents('999999999.99'), 99999999999);
+      expect(MoneyFormatter.parseYuanToCents('999999999.999'), isNull);
+      expect(MoneyFormatter.parseYuanToCents('1000000000'), isNull);
       expect(
         MoneyFormatter.parseYuanToCents('99999999999999999999.999'),
         isNull,
       );
       expect(MoneyFormatter.parseYuanToCents('99999999999999999'), isNull);
+    });
+  });
+
+  group('InputLimits 清洗与格式化工具', () {
+    test('单行/多行清洗剔除控制字符并按 Unicode 码点安全截断（不切破 Emoji）', () {
+      expect(
+        InputLimits.sanitizeSingleLine('  餐\r\n饮\t\x00美食  ', maxLength: 6),
+        '餐 饮 美食',
+      );
+      // 3 个 Emoji 码点（UTF-16 长度为 6），按码点截断为 2 仍保持完整 Emoji
+      expect(InputLimits.clampCodePoints('🍜☕🍰', 2), '🍜☕');
+      expect(
+        InputLimits.sanitizeNullableSingleLine('   \r\n\t  ', maxLength: 16),
+        isNull,
+      );
+      expect(
+        InputLimits.sanitizeMultiline('第一行\r\n第二行\x07', maxLength: 20),
+        '第一行\n第二行',
+      );
+    });
+
+    test('decimalAmountFormatter 限制 9 位整数 + 2 位小数并支持首位小数点补零', () {
+      final formatter = InputLimits.decimalAmountFormatter();
+      TextEditingValue apply(String oldText, String newText) =>
+          formatter.formatEditUpdate(
+            TextEditingValue(text: oldText),
+            TextEditingValue(text: newText),
+          );
+
+      expect(apply('', '.').text, '0.');
+      expect(apply('', '999999999.99').text, '999999999.99');
+      expect(apply('999999999', '9999999999').text, '999999999');
+      expect(apply('12.34', '12.345').text, '12.34');
+      expect(apply('12', '12a').text, '12');
     });
   });
 

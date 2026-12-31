@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../models/enums.dart';
 import '../../utils/app_clock.dart';
 import '../../utils/id_generator.dart';
+import '../../utils/input_limits.dart';
 import '../database/app_database.dart';
 import '../sync/sync_contracts.dart';
 
@@ -81,7 +82,10 @@ class CategoryRepository {
     required String name,
     String? excludeId,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.categoryNameDbMax,
+    );
     final rows = await getCategories(
       accountBookId: accountBookId,
       type: type,
@@ -98,7 +102,10 @@ class CategoryRepository {
     required String iconKey,
     required CategoryColorKey colorKey,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.categoryNameDbMax,
+    );
     if (trimmed.isEmpty) {
       throw ArgumentError('分类名称不能为空');
     }
@@ -157,7 +164,10 @@ class CategoryRepository {
     required String iconKey,
     required CategoryColorKey colorKey,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.categoryNameDbMax,
+    );
     if (trimmed.isEmpty) {
       throw ArgumentError('分类名称不能为空');
     }

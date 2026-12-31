@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/auth_models.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 
 /// 忘记密码 / 重置密码页（1:1 对齐 Stitch 第 `31` 屏 `ResetPassword.html`）：
@@ -176,6 +177,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                             hintText: '输入绑定邮箱',
                             icon: FLucideIcons.mail,
                             keyboardType: TextInputType.emailAddress,
+                            inputFormatters: InputLimits.emailFormatters(),
                             onChanged: (_) => setState(() => _errorText = null),
                           ),
                           const SizedBox(height: 14),
@@ -186,10 +188,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                             hintText: '输入 6 位验证码',
                             icon: FLucideIcons.shieldCheck,
                             keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(6),
-                            ],
+                            inputFormatters: InputLimits.emailCodeFormatters(),
                             onChanged: (_) => setState(() => _errorText = null),
                             trailing: GestureDetector(
                               onTap: _cooldownSec > 0 ? null : _sendCode,
@@ -230,8 +229,9 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                           _ResetField(
                             label: '新密码',
                             controller: _newPwdCtrl,
-                            hintText: '8~32 位，需含字母与数字',
+                            hintText: '8~32 位，字母与数字（不含空格）',
                             icon: FLucideIcons.lock,
+                            inputFormatters: InputLimits.passwordFormatters(),
                             obscureText: _obscureNew,
                             onChanged: (_) => setState(() => _errorText = null),
                             trailing: GestureDetector(
@@ -252,7 +252,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 5, 4, 14),
                             child: Text(
-                              '8~32 位，需同时包含字母与数字',
+                              InputLimits.passwordRuleHint,
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: tokens.textTertiary,
@@ -265,6 +265,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                             controller: _confirmPwdCtrl,
                             hintText: '再次输入新密码',
                             icon: FLucideIcons.lockKeyhole,
+                            inputFormatters: InputLimits.passwordFormatters(),
                             obscureText: _obscureConfirm,
                             onChanged: (_) => setState(() => _errorText = null),
                             trailing: passwordsMatch

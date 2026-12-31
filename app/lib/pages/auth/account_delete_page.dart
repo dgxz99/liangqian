@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/auth_models.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 
 /// 注销账号独立页（1:1 对齐 Stitch 第 `33` 屏 `AccountDelete.html`）：
@@ -303,10 +303,8 @@ class _AccountDeletePageState extends ConsumerState<AccountDeletePage> {
                                   child: TextField(
                                     controller: _codeCtrl,
                                     keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                      LengthLimitingTextInputFormatter(6),
-                                    ],
+                                    inputFormatters:
+                                        InputLimits.emailCodeFormatters(),
                                     onChanged: (_) =>
                                         setState(() => _errorText = null),
                                     style: TextStyle(

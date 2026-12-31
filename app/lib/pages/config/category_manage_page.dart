@@ -7,6 +7,7 @@ import '../../models/enums.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/icon_catalog.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
 import 'scoped_book_header_pill.dart';
@@ -441,8 +442,11 @@ class _CategoryEditorSheetBodyState
               Expanded(
                 child: FTextField(
                   control: .managed(controller: _nameCtrl),
-                  hint: '分类名称',
-                  maxLength: 16,
+                  hint: '分类名称（最多 ${InputLimits.categoryNameUiMax} 字）',
+                  maxLength: InputLimits.categoryNameUiMax,
+                  inputFormatters: InputLimits.singleLineFormatters(
+                    InputLimits.categoryNameUiMax,
+                  ),
                   error: _errorText == null ? null : Text(_errorText!),
                 ),
               ),

@@ -6,6 +6,7 @@ import '../../services/book_templates.dart';
 import '../../services/preferences_service.dart';
 import '../../utils/app_clock.dart';
 import '../../utils/id_generator.dart';
+import '../../utils/input_limits.dart';
 import '../database/app_database.dart';
 import '../sync/sync_contracts.dart';
 
@@ -49,7 +50,10 @@ class BookRepository {
 
   /// 检查是否已存在同名有效账本（仅用于界面提示防重，数据库不设硬唯一约束）。
   Future<bool> hasDuplicateName(String name, {String? excludeId}) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.bookNameDbMax,
+    );
     final books = await getActiveBooks();
     return books.any((b) => b.name.trim() == trimmed && b.id != excludeId);
   }
@@ -65,10 +69,17 @@ class BookRepository {
     String templateId = 'daily',
     String? sourceBookId,
   }) async {
-    final trimmedName = name.trim();
+    final trimmedName = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.bookNameDbMax,
+    );
     if (trimmedName.isEmpty) {
       throw ArgumentError('账本名称不能为空');
     }
+    final sanitizedDesc = InputLimits.sanitizeNullableMultiline(
+      description,
+      maxLength: InputLimits.bookDescriptionDbMax,
+    );
 
     return db.transaction(() async {
       final now = clock.nowUtcMs();
@@ -86,11 +97,7 @@ class BookRepository {
             AccountBooksCompanion.insert(
               id: bookId,
               name: trimmedName,
-              description: Value(
-                description?.trim().isEmpty ?? true
-                    ? null
-                    : description!.trim(),
-              ),
+              description: Value(sanitizedDesc),
               coverAssetId: Value(coverAssetId),
               type: Value(bookType.dbValue),
               sortOrder: Value(nextSort),
@@ -138,14 +145,18 @@ class BookRepository {
     String? coverAssetId,
     bool updateCover = false,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.bookNameDbMax,
+    );
     if (trimmed.isEmpty) {
       throw ArgumentError('账本名称不能为空');
     }
     final now = clock.nowUtcMs();
-    final descVal = description?.trim().isEmpty ?? true
-        ? null
-        : description!.trim();
+    final descVal = InputLimits.sanitizeNullableMultiline(
+      description,
+      maxLength: InputLimits.bookDescriptionDbMax,
+    );
     // 同步出口保护：仅真实 media_assets UUID 允许作为云端 cover_asset_id 推送，本地预设图标编码不污染 UUID 外键
     final cloudCoverAssetId =
         (coverAssetId != null && !coverAssetId.startsWith('icon:'))

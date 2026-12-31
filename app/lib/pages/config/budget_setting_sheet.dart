@@ -6,6 +6,7 @@ import '../../data/repositories/budget_repository.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format_utils.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 
 /// 弹出单层真毛玻璃月度预算设置抽屉（每月默认 / 仅限本月 + 金额输入 + 清除）。
@@ -102,6 +103,7 @@ class _BudgetSettingSheetBodyState
           FTextField(
             control: .managed(controller: _amountCtrl),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [InputLimits.decimalAmountFormatter()],
             hint: '输入预算金额（元）',
             error: _errorText == null ? null : Text(_errorText!),
           ),
@@ -114,7 +116,11 @@ class _BudgetSettingSheetBodyState
                       _amountCtrl.text,
                     );
                     if (cents == null || cents <= 0) {
-                      setState(() => _errorText = '请输入大于 0 的金额');
+                      setState(() => _errorText = '请输入大于 0 且不超过 9.99 亿的金额');
+                      return;
+                    }
+                    if (cents > InputLimits.maxAmountCents) {
+                      setState(() => _errorText = '预算金额不能超过 ¥999,999,999.99');
                       return;
                     }
                     setState(() => _submitting = true);

@@ -11,6 +11,7 @@ import '../../services/local_media_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/amount_expression_evaluator.dart';
 import '../../utils/format_utils.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/datetime_picker_sheet.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
@@ -429,6 +430,7 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
   ) async {
     // 若当前算式含未求值的 `+` / `-`，先原地求值展示最终金额
     if (_calc.hasPendingOperator) {
+      final exceeding = _calc.isExceedingMax;
       late final bool ok;
       setState(() {
         ok = _calc.evaluateInPlace();
@@ -436,7 +438,7 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
       if (!ok) {
         showGlassToast(
           context,
-          message: '金额需大于 0',
+          message: exceeding ? '单笔金额不能超过 ¥999,999,999.99' : '金额需大于 0',
           icon: FLucideIcons.alertCircle,
         );
       }
@@ -448,6 +450,14 @@ class _QuickEntryPageState extends ConsumerState<QuickEntryPage> {
       showGlassToast(
         context,
         message: '请输入大于 0 的金额',
+        icon: FLucideIcons.alertCircle,
+      );
+      return;
+    }
+    if (cents > InputLimits.maxAmountCents) {
+      showGlassToast(
+        context,
+        message: '单笔金额不能超过 ¥999,999,999.99',
         icon: FLucideIcons.alertCircle,
       );
       return;
@@ -1406,7 +1416,7 @@ class _ExpandedNoteMerchantTray extends StatelessWidget {
                   child: TextField(
                     controller: remarkController,
                     focusNode: remarkFocus,
-                    maxLength: 80,
+                    maxLength: InputLimits.billRemarkUiMax,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => onDone(),
                     style: TextStyle(fontSize: 14.5, color: tokens.textPrimary),
@@ -1467,7 +1477,10 @@ class _ExpandedNoteMerchantTray extends StatelessWidget {
                   child: TextField(
                     controller: merchantController,
                     focusNode: merchantFocus,
-                    maxLength: 40,
+                    maxLength: InputLimits.billMerchantUiMax,
+                    inputFormatters: InputLimits.singleLineFormatters(
+                      InputLimits.billMerchantUiMax,
+                    ),
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => onDone(),
                     style: TextStyle(fontSize: 13.5, color: tokens.textPrimary),

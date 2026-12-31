@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/auth_models.dart';
 import '../models/enums.dart';
+import '../utils/input_limits.dart';
 
 /// 设备本地偏好持久化服务（当前活跃账本、外观主题、本地个人资料与按账本默认支付方式）。
 ///
@@ -62,10 +63,21 @@ class PreferencesService {
     gender: UserGender.fromKey(_prefs.getString(_kProfileGender)),
   );
 
-  /// 保存本地个人资料。
+  /// 保存本地个人资料（按存储上限清洗单行昵称与简介）。
   Future<void> setUserProfile(LocalUserProfile profile) async {
-    await _prefs.setString(_kProfileNickname, profile.nickname);
-    await _prefs.setString(_kProfileBio, profile.bio);
+    final safeNickname = InputLimits.sanitizeSingleLine(
+      profile.nickname,
+      maxLength: InputLimits.nicknameDbMax,
+    );
+    final safeBio = InputLimits.sanitizeMultiline(
+      profile.bio,
+      maxLength: InputLimits.bioDbMax,
+    );
+    await _prefs.setString(
+      _kProfileNickname,
+      safeNickname.isEmpty ? '两钱用户' : safeNickname,
+    );
+    await _prefs.setString(_kProfileBio, safeBio);
     await _prefs.setString(_kProfileGender, profile.gender.key);
   }
 

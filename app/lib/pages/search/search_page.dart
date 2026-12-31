@@ -11,6 +11,7 @@ import '../../models/enums.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format_utils.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../../widgets/icon_registry.dart';
 import '../entry/quick_entry_page.dart';
@@ -132,6 +133,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                             Expanded(
                               child: TextField(
                                 controller: _keywordCtrl,
+                                inputFormatters:
+                                    InputLimits.singleLineFormatters(
+                                      InputLimits.searchKeywordUiMax,
+                                    ),
                                 onChanged: _onKeywordChanged,
                                 style: TextStyle(
                                   fontSize: 14.5,

@@ -5,6 +5,7 @@ import '../../models/enums.dart';
 import '../../utils/app_clock.dart';
 import '../../utils/format_utils.dart';
 import '../../utils/id_generator.dart';
+import '../../utils/input_limits.dart';
 import '../database/app_database.dart';
 import '../sync/sync_contracts.dart';
 
@@ -309,12 +310,18 @@ class BillRepository {
     BillSource source = BillSource.manual,
     List<String> attachmentAssetIds = const [],
   }) async {
-    if (amountCents <= 0) {
-      throw ArgumentError('账单金额必须大于 0 分');
+    if (amountCents <= 0 || amountCents > InputLimits.maxAmountCents) {
+      throw ArgumentError('账单金额须大于 0 分且不超过 ¥999,999,999.99');
     }
 
-    final trimmedMerchant = merchant?.trim();
-    final trimmedRemark = remark?.trim();
+    final sanitizedMerchant = InputLimits.sanitizeNullableSingleLine(
+      merchant,
+      maxLength: InputLimits.billMerchantDbMax,
+    );
+    final sanitizedRemark = InputLimits.sanitizeNullableMultiline(
+      remark,
+      maxLength: InputLimits.billRemarkDbMax,
+    );
     final now = clock.nowUtcMs();
     final billId = idGenerator.nextId();
 
@@ -330,16 +337,8 @@ class BillRepository {
               occurredAt: occurredAtUtcMs,
               categoryId: Value(categoryId),
               paymentMethodId: Value(paymentMethodId),
-              merchant: Value(
-                (trimmedMerchant == null || trimmedMerchant.isEmpty)
-                    ? null
-                    : trimmedMerchant,
-              ),
-              remark: Value(
-                (trimmedRemark == null || trimmedRemark.isEmpty)
-                    ? null
-                    : trimmedRemark,
-              ),
+              merchant: Value(sanitizedMerchant),
+              remark: Value(sanitizedRemark),
               source: Value(source.dbValue),
               createdAt: now,
               updatedAt: now,
@@ -389,8 +388,8 @@ class BillRepository {
           'occurred_at': occurredAtUtcMs,
           'category_id': categoryId,
           'payment_method_id': paymentMethodId,
-          'merchant': trimmedMerchant,
-          'remark': trimmedRemark,
+          'merchant': sanitizedMerchant,
+          'remark': sanitizedRemark,
         },
       );
     });
@@ -411,8 +410,8 @@ class BillRepository {
     String? remark,
     List<String>? attachmentAssetIds,
   }) async {
-    if (amountCents <= 0) {
-      throw ArgumentError('账单金额必须大于 0 分');
+    if (amountCents <= 0 || amountCents > InputLimits.maxAmountCents) {
+      throw ArgumentError('账单金额须大于 0 分且不超过 ¥999,999,999.99');
     }
 
     final existing = await (db.select(
@@ -420,8 +419,14 @@ class BillRepository {
     )..where((t) => t.id.equals(billId))).getSingleOrNull();
     if (existing == null) return;
 
-    final trimmedMerchant = merchant?.trim();
-    final trimmedRemark = remark?.trim();
+    final sanitizedMerchant = InputLimits.sanitizeNullableSingleLine(
+      merchant,
+      maxLength: InputLimits.billMerchantDbMax,
+    );
+    final sanitizedRemark = InputLimits.sanitizeNullableMultiline(
+      remark,
+      maxLength: InputLimits.billRemarkDbMax,
+    );
     final now = clock.nowUtcMs();
 
     await db.transaction(() async {
@@ -433,16 +438,8 @@ class BillRepository {
           occurredAt: Value(occurredAtUtcMs),
           categoryId: Value(categoryId),
           paymentMethodId: Value(paymentMethodId),
-          merchant: Value(
-            (trimmedMerchant == null || trimmedMerchant.isEmpty)
-                ? null
-                : trimmedMerchant,
-          ),
-          remark: Value(
-            (trimmedRemark == null || trimmedRemark.isEmpty)
-                ? null
-                : trimmedRemark,
-          ),
+          merchant: Value(sanitizedMerchant),
+          remark: Value(sanitizedRemark),
           updatedAt: Value(now),
         ),
       );
@@ -549,8 +546,8 @@ class BillRepository {
           'occurred_at': occurredAtUtcMs,
           'category_id': categoryId,
           'payment_method_id': paymentMethodId,
-          'merchant': trimmedMerchant,
-          'remark': trimmedRemark,
+          'merchant': sanitizedMerchant,
+          'remark': sanitizedRemark,
         },
       );
     });

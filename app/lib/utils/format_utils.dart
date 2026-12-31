@@ -1,3 +1,5 @@
+import 'input_limits.dart';
+
 /// 整数分金额格式化与解析工具（全链路禁止浮点数算金额，杜绝精度漂移）。
 abstract final class MoneyFormatter {
   /// 将整数分格式化为千分位两位小数字符串，例如 `1650000` -> `16,500.00`。
@@ -35,8 +37,8 @@ abstract final class MoneyFormatter {
     return '$prefix$number';
   }
 
-  /// 支持的最大金额（整数元上界，远低于 64 位整数分溢出边界 `9.22e16`）。
-  static const int _maxSafeYuan = 999999999999;
+  /// 支持的最大金额（整数元上界，与业务金额上限 ¥999,999,999.99 对齐）。
+  static const int _maxSafeYuan = InputLimits.maxAmountYuan;
 
   /// 将“元”字符串（如 `"32.5"`、`"¥1,200.05"`）纯字符串解析为整数分。
   ///
@@ -86,14 +88,18 @@ abstract final class MoneyFormatter {
       final fen = int.tryParse(fracPartStr.substring(0, 2));
       if (thirdDigit == null || fen == null) return null;
       final base = yuan * 100 + fen;
-      return sign * (thirdDigit >= 5 ? base + 1 : base);
+      final roundedAbs = thirdDigit >= 5 ? base + 1 : base;
+      if (roundedAbs > InputLimits.maxAmountCents) return null;
+      return sign * roundedAbs;
     }
 
     // 5. 不足 2 位右补零后合并计算总分数
     final paddedFrac = fracPartStr.padRight(2, '0');
     final fen = int.tryParse(paddedFrac);
     if (fen == null) return null;
-    return sign * (yuan * 100 + fen);
+    final totalAbs = yuan * 100 + fen;
+    if (totalAbs > InputLimits.maxAmountCents) return null;
+    return sign * totalAbs;
   }
 
   /// 为非负整数添加千分位逗号。

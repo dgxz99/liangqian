@@ -1,3 +1,5 @@
+import '../utils/input_limits.dart';
+
 /// 邮箱账号认证会话状态模型（支持本地离线预览与二期云端 JWT 无缝切换）。
 class AuthSession {
   const AuthSession({
@@ -48,16 +50,17 @@ class AuthSession {
     return '${local.substring(0, keep)}***$domain';
   }
 
-  /// 校验标准邮箱格式。
+  /// 校验标准邮箱格式（RFC 5321 上限 254 字符，不允许含空白字符）。
   static bool isValidEmail(String raw) {
     final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed.length > InputLimits.emailMax) return false;
     return RegExp(r'^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$')
         .hasMatch(trimmed);
   }
 
-  /// 校验密码强度：8~32 位，同时包含字母与数字。
+  /// 校验密码强度：8~32 位可见 ASCII 字符（不含空格与中文/全角），同时包含字母与数字。
   static bool isValidPassword(String raw) {
-    if (raw.length < 8 || raw.length > 32) return false;
+    if (!InputLimits.passwordVisibleAsciiRegex.hasMatch(raw)) return false;
     final hasLetter = RegExp(r'[A-Za-z]').hasMatch(raw);
     final hasDigit = RegExp(r'\d').hasMatch(raw);
     return hasLetter && hasDigit;

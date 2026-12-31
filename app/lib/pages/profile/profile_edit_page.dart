@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/enums.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 import '../auth/account_security_page.dart';
 import '../auth/auth_login_page.dart';
@@ -47,13 +48,20 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final name = _nicknameCtrl.text.trim();
+      final name = InputLimits.sanitizeSingleLine(
+        _nicknameCtrl.text,
+        maxLength: InputLimits.nicknameUiMax,
+      );
+      final bio = InputLimits.sanitizeMultiline(
+        _bioCtrl.text,
+        maxLength: InputLimits.bioUiMax,
+      );
       await ref
           .read(userProfileProvider.notifier)
           .updateProfile(
             LocalUserProfile(
               nickname: name.isEmpty ? '两钱用户' : name,
-              bio: _bioCtrl.text.trim(),
+              bio: bio,
               gender: _selectedGender,
             ),
           );
@@ -211,7 +219,11 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                                 Expanded(
                                   child: TextField(
                                     controller: _nicknameCtrl,
-                                    maxLength: 24,
+                                    maxLength: InputLimits.nicknameUiMax,
+                                    inputFormatters:
+                                        InputLimits.singleLineFormatters(
+                                          InputLimits.nicknameUiMax,
+                                        ),
                                     textAlign: TextAlign.right,
                                     onChanged: (_) => setState(() {}),
                                     style: TextStyle(
@@ -342,7 +354,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                                     ),
                                     const Spacer(),
                                     TabularText(
-                                      '${_bioCtrl.text.length}/40',
+                                      '${_bioCtrl.text.runes.length}/${InputLimits.bioUiMax}',
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: tokens.textTertiary,
@@ -370,7 +382,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                                   ),
                                   child: TextField(
                                     controller: _bioCtrl,
-                                    maxLength: 40,
+                                    maxLength: InputLimits.bioUiMax,
                                     maxLines: 2,
                                     minLines: 1,
                                     onChanged: (_) => setState(() {}),

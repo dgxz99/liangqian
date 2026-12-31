@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/auth_models.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 import 'reset_password_page.dart';
 
@@ -236,6 +237,7 @@ class _AuthLoginPageState extends ConsumerState<AuthLoginPage> {
                             hintText: '输入邮箱地址',
                             icon: FLucideIcons.mail,
                             keyboardType: TextInputType.emailAddress,
+                            inputFormatters: InputLimits.emailFormatters(),
                             onChanged: (_) => setState(() => _errorText = null),
                           ),
                           const SizedBox(height: 14),
@@ -249,10 +251,8 @@ class _AuthLoginPageState extends ConsumerState<AuthLoginPage> {
                               hintText: '输入 6 位验证码',
                               icon: FLucideIcons.shieldCheck,
                               keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(6),
-                              ],
+                              inputFormatters:
+                                  InputLimits.emailCodeFormatters(),
                               onChanged: (_) =>
                                   setState(() => _errorText = null),
                               trailing: _SendCodePillButton(
@@ -272,9 +272,10 @@ class _AuthLoginPageState extends ConsumerState<AuthLoginPage> {
                                   : '密码',
                               controller: _passwordCtrl,
                               hintText: _tab == _AuthTabMode.register
-                                  ? '8~32 位，需含字母与数字'
+                                  ? '8~32 位，字母与数字（不含空格）'
                                   : '输入登录密码',
                               icon: FLucideIcons.lock,
+                              inputFormatters: InputLimits.passwordFormatters(),
                               obscureText: _obscurePassword,
                               onChanged: (_) =>
                                   setState(() => _errorText = null),

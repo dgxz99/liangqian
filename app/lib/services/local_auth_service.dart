@@ -9,6 +9,7 @@ import '../models/auth_models.dart';
 import '../providers/app_providers.dart';
 import '../utils/app_clock.dart';
 import '../utils/id_generator.dart';
+import '../utils/input_limits.dart';
 import 'preferences_service.dart';
 
 class _IssuedCodeRecord {
@@ -162,7 +163,7 @@ class LocalPreviewAuthGateway implements AuthGateway {
       throw const AuthException('请输入正确的邮箱地址');
     }
     if (!AuthSession.isValidPassword(password)) {
-      throw const AuthException('密码需为 8~32 位，且同时包含字母与数字');
+      throw const AuthException(InputLimits.passwordRuleError);
     }
 
     final cred = preferences.getEmailCredential(trimmedEmail);
@@ -208,7 +209,7 @@ class LocalPreviewAuthGateway implements AuthGateway {
       throw const AuthException('请输入正确的邮箱地址');
     }
     if (!AuthSession.isValidPassword(password)) {
-      throw const AuthException('密码需为 8~32 位，且同时包含字母与数字');
+      throw const AuthException(InputLimits.passwordRuleError);
     }
     _consumeVerifiedCode(trimmedEmail, code);
 
@@ -249,7 +250,7 @@ class LocalPreviewAuthGateway implements AuthGateway {
       throw const AuthException('请输入正确的邮箱地址');
     }
     if (!AuthSession.isValidPassword(newPassword)) {
-      throw const AuthException('新密码需为 8~32 位，且同时包含字母与数字');
+      throw const AuthException('新${InputLimits.passwordRuleError}');
     }
     if (newPassword != confirmPassword) {
       throw const AuthException('两次输入的新密码不一致');
@@ -297,7 +298,7 @@ class LocalPreviewAuthGateway implements AuthGateway {
     final email = session.email!.trim().toLowerCase();
 
     if (!AuthSession.isValidPassword(newPassword)) {
-      throw const AuthException('新密码需为 8~32 位，且同时包含字母与数字');
+      throw const AuthException('新${InputLimits.passwordRuleError}');
     }
     if (newPassword != confirmPassword) {
       throw const AuthException('两次输入的新密码不一致');

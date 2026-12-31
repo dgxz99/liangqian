@@ -4,6 +4,7 @@ import '../../models/budget_models.dart';
 import '../../models/enums.dart';
 import '../../utils/app_clock.dart';
 import '../../utils/id_generator.dart';
+import '../../utils/input_limits.dart';
 import '../database/app_database.dart';
 import '../sync/sync_contracts.dart';
 
@@ -78,8 +79,8 @@ class BudgetRepository {
     required String scopeKey,
     required int amountCents,
   }) async {
-    if (amountCents <= 0) {
-      throw ArgumentError('预算金额必须大于 0');
+    if (amountCents <= 0 || amountCents > InputLimits.maxAmountCents) {
+      throw ArgumentError('预算金额须大于 0 且不超过 ¥999,999,999.99');
     }
 
     final now = clock.nowUtcMs();

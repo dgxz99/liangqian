@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/auth_models.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/input_limits.dart';
 import '../../widgets/frosted_widgets.dart';
 import 'account_delete_page.dart';
 
@@ -348,6 +349,7 @@ class _ChangePasswordSheetBodyState
                 label: '当前密码',
                 controller: _currentPwdCtrl,
                 hintText: '输入当前密码',
+                inputFormatters: InputLimits.passwordFormatters(),
                 obscureText: _obscureCurrent,
                 onChanged: (_) => setState(() => _errorText = null),
                 trailing: GestureDetector(
@@ -369,10 +371,7 @@ class _ChangePasswordSheetBodyState
                 controller: _codeCtrl,
                 hintText: '输入 6 位验证码',
                 keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(6),
-                ],
+                inputFormatters: InputLimits.emailCodeFormatters(),
                 onChanged: (_) => setState(() => _errorText = null),
                 trailing: GestureDetector(
                   onTap: _cooldownSec > 0 ? null : _sendCode,
@@ -405,7 +404,8 @@ class _ChangePasswordSheetBodyState
             _SheetInputRow(
               label: '新密码',
               controller: _newPwdCtrl,
-              hintText: '8~32 位，需含字母与数字',
+              hintText: '8~32 位，字母与数字（不含空格）',
+              inputFormatters: InputLimits.passwordFormatters(),
               obscureText: _obscureNew,
               onChanged: (_) => setState(() => _errorText = null),
               trailing: GestureDetector(
@@ -426,6 +426,7 @@ class _ChangePasswordSheetBodyState
               label: '确认新密码',
               controller: _confirmPwdCtrl,
               hintText: '再次输入新密码',
+              inputFormatters: InputLimits.passwordFormatters(),
               obscureText: _obscureConfirm,
               onChanged: (_) => setState(() => _errorText = null),
               trailing: GestureDetector(

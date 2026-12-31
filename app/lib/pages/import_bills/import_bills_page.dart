@@ -281,9 +281,8 @@ class _ImportBillsPageState extends ConsumerState<ImportBillsPage> {
               final adapter = BillImportAdapters.forSource(source);
               return adapter.parseBytes(fileBytes, fileName: fileName);
             })
-          : BillImportAdapters.forSource(
-              source,
-            ).parseBytes(fileBytes, fileName: fileName);
+          : BillImportAdapters.forSource(source)
+                .parseBytes(fileBytes, fileName: fileName);
       if (!mounted) return;
       if (!parsed.isValid) {
         showGlassToast(

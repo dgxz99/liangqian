@@ -1,3 +1,5 @@
+import 'input_limits.dart';
+
 /// 记一笔纯整数分加减算式求值器（杜绝 IEEE 754 二进制浮点误差，如 `0.1+0.2=0.30`）。
 ///
 /// 支持：
@@ -10,7 +12,7 @@
 class AmountExpressionEvaluator {
   AmountExpressionEvaluator([String initial = '']) : _expression = initial;
 
-  static const int _maxIntegerDigits = 9;
+  static const int _maxIntegerDigits = InputLimits.maxAmountIntegerDigits;
 
   String _expression;
 
@@ -31,10 +33,16 @@ class AmountExpressionEvaluator {
     return false;
   }
 
-  /// 是否存在非法或非正数结果。
+  /// 是否超出单笔业务最大金额上限（¥999,999,999.99）。
+  bool get isExceedingMax {
+    final cents = evaluateCents();
+    return cents != null && cents > InputLimits.maxAmountCents;
+  }
+
+  /// 是否存在合法且在业务范围内的正数结果。
   bool get isPositiveValid {
     final cents = evaluateCents();
-    return cents != null && cents > 0;
+    return cents != null && cents > 0 && cents <= InputLimits.maxAmountCents;
   }
 
   /// 从已有整数分初始化（编辑账单回填时使用）。
@@ -118,6 +126,9 @@ class AmountExpressionEvaluator {
     if (hasPendingOperator) {
       final cents = evaluateCents();
       if (cents != null) {
+        if (cents.abs() > InputLimits.maxAmountCents) {
+          return;
+        }
         _expression = '${_formatCentsToToken(cents)}$op';
         return;
       }
@@ -135,10 +146,10 @@ class AmountExpressionEvaluator {
     }
   }
 
-  /// 点击 `=` 时将当前算式收口求值为标准金额字符串；返回是否求值成功且结果 > 0。
+  /// 点击 `=` 时将当前算式收口求值为标准金额字符串；返回是否求值成功且结果在 `(0, maxAmountCents]` 范围内。
   bool evaluateInPlace() {
     final cents = evaluateCents();
-    if (cents == null || cents <= 0) {
+    if (cents == null || cents <= 0 || cents > InputLimits.maxAmountCents) {
       return false;
     }
     setFromCents(cents);

@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../models/enums.dart';
 import '../../utils/app_clock.dart';
 import '../../utils/id_generator.dart';
+import '../../utils/input_limits.dart';
 import '../database/app_database.dart';
 import '../sync/sync_contracts.dart';
 
@@ -69,7 +70,10 @@ class PaymentMethodRepository {
     required String name,
     String? excludeId,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.paymentMethodNameDbMax,
+    );
     final rows = await getPaymentMethods(
       accountBookId: accountBookId,
       includeArchived: false,
@@ -83,7 +87,10 @@ class PaymentMethodRepository {
     required String name,
     required String iconKey,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.paymentMethodNameDbMax,
+    );
     if (trimmed.isEmpty) {
       throw ArgumentError('支付方式名称不能为空');
     }
@@ -136,7 +143,10 @@ class PaymentMethodRepository {
     required String name,
     required String iconKey,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = InputLimits.sanitizeSingleLine(
+      name,
+      maxLength: InputLimits.paymentMethodNameDbMax,
+    );
     if (trimmed.isEmpty) {
       throw ArgumentError('支付方式名称不能为空');
     }

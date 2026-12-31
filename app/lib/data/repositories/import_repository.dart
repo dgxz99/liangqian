@@ -4,6 +4,7 @@ import '../../models/enums.dart';
 import '../../models/import_models.dart';
 import '../../utils/app_clock.dart';
 import '../../utils/id_generator.dart';
+import '../../utils/input_limits.dart';
 import '../database/app_database.dart';
 import '../sync/sync_contracts.dart';
 
@@ -415,6 +416,10 @@ class ImportRepository {
       var skippedCount = draft.skippedParseRows;
 
       // 先插入 `import_batches` 占位（便于云同步时外键顺序先于账单），统计完后回写准确计数
+      final safeFileName = InputLimits.sanitizeSingleLine(
+        draft.fileName,
+        maxLength: InputLimits.importFileNameDbMax,
+      );
       await db
           .into(db.importBatches)
           .insert(
@@ -422,7 +427,7 @@ class ImportRepository {
               id: batchId,
               accountBookId: bookId,
               source: draft.source.dbValue,
-              fileName: draft.fileName,
+              fileName: safeFileName.isEmpty ? 'unnamed' : safeFileName,
               importedCount: const Value(0),
               skippedCount: Value(skippedCount),
               createdAt: now,
@@ -431,6 +436,11 @@ class ImportRepository {
           );
 
       for (final rec in draft.records) {
+        if (rec.amountCents <= 0 ||
+            rec.amountCents > InputLimits.maxAmountCents) {
+          skippedCount++;
+          continue;
+        }
         final dedupHash = rec.computeDedupHash(bookId);
         if (!knownHashes.add(dedupHash)) {
           skippedCount++;
@@ -443,6 +453,18 @@ class ImportRepository {
         final paymentMethodId = rec.rawPaymentMethodName.isEmpty
             ? defaultPaymentMethodId
             : resolvedPaymentIds[rec.rawPaymentMethodName];
+        final sanitizedMerchant = InputLimits.sanitizeNullableSingleLine(
+          rec.merchant,
+          maxLength: InputLimits.billMerchantDbMax,
+        );
+        final sanitizedRemark = InputLimits.sanitizeNullableMultiline(
+          rec.remark,
+          maxLength: InputLimits.billRemarkDbMax,
+        );
+        final sanitizedExternalRef = InputLimits.sanitizeNullableSingleLine(
+          rec.externalRef,
+          maxLength: InputLimits.billExternalRefDbMax,
+        );
 
         await db
             .into(db.bills)
@@ -455,10 +477,10 @@ class ImportRepository {
                 occurredAt: rec.occurredAtUtcMs,
                 categoryId: Value(categoryId),
                 paymentMethodId: Value(paymentMethodId),
-                merchant: Value(rec.merchant),
-                remark: Value(rec.remark),
+                merchant: Value(sanitizedMerchant),
+                remark: Value(sanitizedRemark),
                 source: Value(rec.source.dbValue),
-                externalRef: Value(rec.externalRef),
+                externalRef: Value(sanitizedExternalRef),
                 dedupHash: Value(dedupHash),
                 importBatchId: Value(batchId),
                 createdAt: now,
@@ -478,10 +500,10 @@ class ImportRepository {
             'occurred_at': rec.occurredAtUtcMs,
             'category_id': categoryId,
             'payment_method_id': paymentMethodId,
-            'merchant': rec.merchant,
-            'remark': rec.remark,
+            'merchant': sanitizedMerchant,
+            'remark': sanitizedRemark,
             'source': rec.source.dbValue,
-            'external_ref': rec.externalRef,
+            'external_ref': sanitizedExternalRef,
             'dedup_hash': dedupHash,
             'import_batch_id': batchId,
           },
@@ -507,7 +529,7 @@ class ImportRepository {
         payload: {
           'id': batchId,
           'source': draft.source.dbValue,
-          'file_name': draft.fileName,
+          'file_name': safeFileName.isEmpty ? 'unnamed' : safeFileName,
           'imported_count': importedCount,
           'skipped_count': skippedCount,
         },
@@ -617,10 +639,11 @@ class ImportRepository {
     return null;
   }
 
-  /// 安全截断分类/支付方式名称至数据库列上限（64 字符），防止超长名称触发整批回滚。
+  /// 安全清洗并截断分类/支付方式名称至数据库列上限（64 字符），防止超长名称或控制字符触发整批回滚。
   static String _truncateName(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.length <= 64) return trimmed;
-    return trimmed.substring(0, 64);
+    return InputLimits.sanitizeSingleLine(
+      raw,
+      maxLength: InputLimits.categoryNameDbMax,
+    );
   }
 }
