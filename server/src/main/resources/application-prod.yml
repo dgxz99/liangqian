@@ -1,0 +1,44 @@
+# 两钱（LIANGQIAN）生产 Profile 配置
+# 全部敏感凭据必须通过环境变量注入，禁止写入仓库
+server:
+  request:
+    header:
+      forwarded:
+        strategy: framework
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/liangqian}
+    username: ${DB_USERNAME:liangqian}
+    password: ${DB_PASSWORD}
+    hikari:
+      # 限制连接池规模，保护 256m 低配 PG 内存
+      maximum-pool-size: 10
+      minimum-idle: 2
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+
+sa-token:
+  jwt-secret-key: ${JWT_SECRET}
+  is-log: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.liangqian.server: INFO
+
+liangqian:
+  email:
+    mode: smtp
+    from: ${MAIL_FROM}
+  storage:
+    root-dir: ${STORAGE_ROOT_DIR:/data/storage}

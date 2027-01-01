@@ -1,0 +1,97 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: liangqian-server
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # 统一 JSON 契约：UTC 时区、ISO 时间串、驼峰命名（与 Flutter 客户端契约一致）
+  jackson:
+    time-zone: UTC
+    default-property-inclusion: always
+    property-naming-strategy: LOWER_CAMEL_CASE
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    encoding: UTF-8
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+mybatis-flex:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 2592000
+  is-concurrent: true
+  is-share: false
+  is-read-cookie: false
+  is-read-header: true
+  is-read-body: false
+  is-log: false
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+liangqian:
+  auth:
+    # 登录态默认 30 天，与 Sa-Token timeout 保持一致
+    jwt-timeout-seconds: 2592000
+    email-code:
+      ttl-seconds: 300
+      cooldown-seconds: 60
+      max-attempts: 5
+  email:
+    # 发信模式：stub（开发/测试打印日志）或 smtp（生产真实发送）
+    mode: stub
+    from: ${MAIL_FROM:no-reply@liangqian.local}
+  storage:
+    root-dir: ${STORAGE_ROOT_DIR:./storage}
+    max-upload-bytes: 5242880
+    allowed-mime-types: image/webp,image/jpeg,image/png
+  sync:
+    max-push-operations: 200
+    clock-skew-max-minutes: 5
+    pull-page-size: 500
+    cleanup:
+      client-operations-retention-days: 14
+      events-retention-days: 30
+      events-min-keep-per-book: 1000

@@ -14,7 +14,7 @@ target/
 *.jar
 *.war
 application-local.yml
-application-dev.yml
+server/.mvn/wrapper/maven-wrapper.jar
 
 # Flutter / Dart
 app/.fvm/
