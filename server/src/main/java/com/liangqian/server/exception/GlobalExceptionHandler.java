@@ -8,7 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -44,7 +43,7 @@ public class GlobalExceptionHandler {
         ErrorCode errorCode = ex.getErrorCode();
         if (errorCode.getHttpStatus().is5xxServerError()) {
             log.error("业务异常落入服务端错误码，code={}", errorCode.getCode(), ex);
-            return internalErrorResponse();
+            return buildFailResponse(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage());
         }
         log.warn("业务异常 code={}，message={}", errorCode.getCode(), ex.getMessage());
         return buildFailResponse(errorCode, ex.getMessage());
@@ -59,7 +58,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
         List<String> messages = ex.getBindingResult().getFieldErrors().stream()
-                .map(this::resolveFieldErrorMessage)
+                .map(fieldError -> {
+                    String defaultMessage = fieldError.getDefaultMessage();
+                    if (defaultMessage == null || defaultMessage.isBlank()) {
+                        return fieldError.getField() + " 参数不合法";
+                    }
+                    return defaultMessage;
+                })
                 .distinct()
                 .toList();
         String message = joinMessages(messages, ErrorCode.VALIDATION_ERROR.getDefaultMessage());
@@ -136,8 +141,7 @@ public class GlobalExceptionHandler {
      * @return 统一失败响应
      */
     @ExceptionHandler(MissingServletRequestParameterException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMissingServletRequestParameter(
-            MissingServletRequestParameterException ex) {
+    public ResponseEntity<ApiResponse<Void>> handleMissingServletRequestParameter(MissingServletRequestParameterException ex) {
         log.warn("缺少必填请求参数，parameter={}", ex.getParameterName());
         return buildFailResponse(ErrorCode.BAD_REQUEST, "缺少必填请求参数：" + ex.getParameterName());
     }
@@ -177,21 +181,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(Exception ex) {
         log.error("系统未预期异常，已脱敏返回通用错误", ex);
-        return internalErrorResponse();
-    }
-
-    /**
-     * 解析字段错误提示信息，兼容默认消息为空时回退字段名
-     *
-     * @param fieldError 字段错误
-     * @return 提示信息
-     */
-    private String resolveFieldErrorMessage(FieldError fieldError) {
-        String defaultMessage = fieldError.getDefaultMessage();
-        if (defaultMessage == null || defaultMessage.isBlank()) {
-            return fieldError.getField() + " 参数不合法";
-        }
-        return defaultMessage;
+        return buildFailResponse(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage());
     }
 
     /**
@@ -220,14 +210,5 @@ public class GlobalExceptionHandler {
      */
     private ResponseEntity<ApiResponse<Void>> buildFailResponse(ErrorCode errorCode, String message) {
         return ResponseEntity.status(errorCode.getHttpStatus()).body(ApiResponse.fail(errorCode, message));
-    }
-
-    /**
-     * 构造对外脱敏的 500 内部错误响应
-     *
-     * @return 通用内部错误响应
-     */
-    private ResponseEntity<ApiResponse<Void>> internalErrorResponse() {
-        return buildFailResponse(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage());
     }
 }

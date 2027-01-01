@@ -94,8 +94,7 @@ public final class InputSanitizer {
     /**
      * 标准邮箱格式正则（与客户端 AuthSession.isValidEmail 保持一致）
      */
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-            "^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$");
 
     /**
      * 密码可见 ASCII 正则（8~32 位，不含空格、换行、控制字符与全角字符）
@@ -159,7 +158,7 @@ public final class InputSanitizer {
         if (codePointLength(trimmed) > EMAIL_MAX) {
             throw new BizException(ErrorCode.VALIDATION_ERROR, "邮箱长度不能超过 " + EMAIL_MAX + " 个字符");
         }
-        if (containsWhitespace(trimmed)) {
+        if (trimmed.codePoints().anyMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
             throw new BizException(ErrorCode.VALIDATION_ERROR, "邮箱不能包含空白字符");
         }
         String normalized = trimmed.toLowerCase(Locale.ROOT);
@@ -210,8 +209,7 @@ public final class InputSanitizer {
      */
     public static void validateAmountCents(Long amountCents) {
         if (amountCents == null || amountCents < 1L || amountCents > MAX_AMOUNT_CENTS) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR,
-                    "金额必须介于 0.01 元至 999,999,999.99 元之间");
+            throw new BizException(ErrorCode.VALIDATION_ERROR, "金额必须介于 0.01 元至 999,999,999.99 元之间");
         }
     }
 
@@ -262,7 +260,9 @@ public final class InputSanitizer {
      * @throws BizException 超码点硬上限或必填为空时抛出
      */
     public static String sanitizeSingleLine(String raw, int maxCodePoints, boolean required, String fieldLabel) {
-        ensureMaxCodePoints(maxCodePoints);
+        if (maxCodePoints <= 0) {
+            throw new IllegalArgumentException("maxCodePoints 必须大于 0");
+        }
         String cleaned = raw == null ? "" : raw;
         if (!cleaned.isEmpty()) {
             cleaned = SINGLE_LINE_WHITESPACE_PATTERN.matcher(cleaned).replaceAll(" ");
@@ -286,7 +286,9 @@ public final class InputSanitizer {
      * @throws BizException 超码点硬上限或必填为空时抛出
      */
     public static String sanitizeMultiline(String raw, int maxCodePoints, boolean required, String fieldLabel) {
-        ensureMaxCodePoints(maxCodePoints);
+        if (maxCodePoints <= 0) {
+            throw new IllegalArgumentException("maxCodePoints 必须大于 0");
+        }
         String cleaned = raw == null ? "" : raw;
         if (!cleaned.isEmpty()) {
             cleaned = cleaned.replace("\r\n", "\n").replace('\r', '\n');
@@ -294,17 +296,6 @@ public final class InputSanitizer {
             cleaned = cleaned.strip();
         }
         return finalizeSanitized(cleaned, maxCodePoints, required, fieldLabel);
-    }
-
-    /**
-     * 校验码点硬上限配置合法
-     *
-     * @param maxCodePoints 码点硬上限
-     */
-    private static void ensureMaxCodePoints(int maxCodePoints) {
-        if (maxCodePoints <= 0) {
-            throw new IllegalArgumentException("maxCodePoints 必须大于 0");
-        }
     }
 
     /**
@@ -325,19 +316,8 @@ public final class InputSanitizer {
             return null;
         }
         if (codePointLength(cleaned) > maxCodePoints) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR,
-                    label + "长度不能超过 " + maxCodePoints + " 个字符");
+            throw new BizException(ErrorCode.VALIDATION_ERROR, label + "长度不能超过 " + maxCodePoints + " 个字符");
         }
         return cleaned;
-    }
-
-    /**
-     * 判断字符串是否包含空白字符
-     *
-     * @param value 待检测字符串
-     * @return 存在空白字符时返回 true
-     */
-    private static boolean containsWhitespace(String value) {
-        return value.codePoints().anyMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp));
     }
 }

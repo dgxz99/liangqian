@@ -110,9 +110,7 @@ public final class UuidV7Utils {
             sequence = currentSequence;
         }
         // 拼接高 64 位：48 位时间戳 + 版本号 0111 + 12 位单调序列
-        long mostSignificantBits = ((timestampMillis & TIMESTAMP_MASK) << 16)
-                | VERSION_7_BITS
-                | (sequence & SEQUENCE_MASK);
+        long mostSignificantBits = ((timestampMillis & TIMESTAMP_MASK) << 16) | VERSION_7_BITS | (sequence & SEQUENCE_MASK);
         // 拼接低 64 位：变体位 10 + 62 位安全随机数
         long random62Bits = SECURE_RANDOM.nextLong() & RANDOM_62_BITS_MASK;
         long leastSignificantBits = VARIANT_BITS | random62Bits;

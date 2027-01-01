@@ -8,7 +8,7 @@
 
 ## 2. 纯邮箱账号认证、令牌版本安全与用户资料（M1）
 
-- [ ] 2.1 实现 Caffeine 邮箱验证码缓存与风控组件（5 分钟 TTL、60 秒冷却、5 次试错作废、单次消费）、`EmailSender` 抽象及 `StubEmailSender`（`dev`/`test` 日志打印与测试捕获）/`SmtpEmailSender`（`prod` SMTP）实现，编写单元测试验证 TTL、冷却限频、5 次试错作废与单次消费行为
+- [x] 2.1 实现 Caffeine 邮箱验证码缓存与风控组件（5 分钟 TTL、60 秒冷却、5 次试错作废、单次消费）、`EmailSender` 抽象及 `StubEmailSender`（`dev`/`test` 日志打印与测试捕获）/`SmtpEmailSender`（`prod` SMTP）实现，编写单元测试验证 TTL、冷却限频、5 次试错作废与单次消费行为
 - [ ] 2.2 配置 Sa-Token 无状态 JWT（`StpLogicJwtForStateless`，签入 `uid` 与 `tv`）及基于 Caffeine 热缓存（主动驱逐）的全局鉴权与 `token_version` / `active` 状态拦截器，编写单元测试验证有效令牌放行、旧版本/已注销用户令牌立即返回 `401` 且重启后回源 DB 仍放行
 - [ ] 2.3 实现 `AuthService` / `UserService` 与 `AuthController` / `UserController`（RESTful 4 动词：`POST /api/v1/auth/email-codes`、`POST /api/v1/auth/users`、`POST /api/v1/auth/sessions/email-code`、`POST /api/v1/auth/sessions/password`、`DELETE /api/v1/auth/sessions/current`、`DELETE /api/v1/auth/sessions/others`、`PUT /api/v1/auth/password`、`GET/PUT /api/v1/users/me`、`PUT /api/v1/users/me/password`、`DELETE /api/v1/users/me`），补齐 Javadoc、关键安全步骤中文注释与脱敏日志，编写并跑通 PG17 集成测试覆盖注册、无密码态验证码登录、未设密拒密码登录、改密/他端下线令旧 JWT 失效、用户资料码点校验、共享账本 `owner` 注销拦截、以及注销后 `已注销用户#XXXX` 脱敏与邮箱释放重注册
 

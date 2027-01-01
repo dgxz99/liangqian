@@ -64,7 +64,7 @@ public class ApiResponse<T> {
      * @return 成功响应信封
      */
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>(ErrorCode.OK.getCode(), ErrorCode.OK.getDefaultMessage(), data, nowUtc());
+        return new ApiResponse<>(ErrorCode.OK.getCode(), ErrorCode.OK.getDefaultMessage(), data, OffsetDateTime.now(ZoneOffset.UTC));
     }
 
     /**
@@ -93,15 +93,6 @@ public class ApiResponse<T> {
         if (resolvedMessage == null || resolvedMessage.isBlank()) {
             resolvedMessage = errorCode.getDefaultMessage();
         }
-        return new ApiResponse<>(errorCode.getCode(), resolvedMessage, null, nowUtc());
-    }
-
-    /**
-     * 获取当前 UTC 时间
-     *
-     * @return UTC 偏移时间
-     */
-    private static OffsetDateTime nowUtc() {
-        return OffsetDateTime.now(ZoneOffset.UTC);
+        return new ApiResponse<>(errorCode.getCode(), resolvedMessage, null, OffsetDateTime.now(ZoneOffset.UTC));
     }
 }
