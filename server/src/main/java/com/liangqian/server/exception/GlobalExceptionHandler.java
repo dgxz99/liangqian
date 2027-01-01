@@ -1,5 +1,6 @@
 package com.liangqian.server.exception;
 
+import cn.dev33.satoken.exception.NotLoginException;
 import com.liangqian.server.pojo.enums.ErrorCode;
 import com.liangqian.server.pojo.resp.ApiResponse;
 import jakarta.validation.ConstraintViolation;
@@ -19,7 +20,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * 全局异常处理器
@@ -47,6 +47,21 @@ public class GlobalExceptionHandler {
         }
         log.warn("业务异常 code={}，message={}", errorCode.getCode(), ex.getMessage());
         return buildFailResponse(errorCode, ex.getMessage());
+    }
+
+    /**
+     * 处理 Sa-Token 未登录或登录失效异常
+     * <p>
+     * 统一映射为 HTTP 401 与 {@link ErrorCode#TOKEN_INVALID}，避免落入 500 系统异常分支；
+     * 日志不记录异常消息与令牌内容，防止泄漏明文凭证
+     *
+     * @param ex 未登录异常
+     * @return 统一失败响应
+     */
+    @ExceptionHandler(NotLoginException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNotLoginException(NotLoginException ex) {
+        log.warn("Sa-Token 鉴权失败，未登录或登录已失效，errorType={}", ex.getType());
+        return buildFailResponse(ErrorCode.TOKEN_INVALID, "登录态已失效，请重新登录");
     }
 
     /**
