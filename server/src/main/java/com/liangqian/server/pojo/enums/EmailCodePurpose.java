@@ -1,5 +1,7 @@
 package com.liangqian.server.pojo.enums;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
 
 /**
@@ -121,7 +123,31 @@ public enum EmailCodePurpose implements DbEnum {
      * @return 场景字符串值
      */
     @Override
+    @JsonValue
     public String getDbValue() {
         return dbValue;
+    }
+
+    /**
+     * 兼容枚举名与数据库值的大小写不敏感反序列化解析
+     *
+     * @param raw 请求 JSON 中的场景字符串
+     * @return 对应验证码场景枚举
+     */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public static EmailCodePurpose fromJson(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String normalized = raw.strip();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("邮箱验证码场景不能为空");
+        }
+        for (EmailCodePurpose item : values()) {
+            if (item.dbValue.equalsIgnoreCase(normalized) || item.name().equalsIgnoreCase(normalized)) {
+                return item;
+            }
+        }
+        throw new IllegalArgumentException("未知的邮箱验证码场景: " + raw);
     }
 }
