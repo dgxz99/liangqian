@@ -3,7 +3,7 @@
 ## 1. 工程骨架、Flyway 14 表基线与公共设施（M0）
 
 - [x] 1.1 初始化 `server/` Maven 工程骨架（`pom.xml` + `mvnw`，锁定 JDK 25、Spring Boot `4.2.1`、MyBatis-Flex `spring-boot4-starter`、Sa-Token `spring-boot4-starter` + JWT、Caffeine、Flyway、PostgreSQL 驱动、Jakarta Validation、Lombok `annotationProcessorPaths`、SpringDoc OpenAPI），创建 `application.yml`、`application-dev.yml`、`application-prod.yml` 与标准经典分层目录（`api`、`service/impl`、`mapper`、`pojo/{entity,enums,req,resp}`、`storage`、`config`、`exception`、`utils`），验证 `mvn test-compile` 编译通过
-- [ ] 1.2 编写 Flyway 迁移脚本 `server/src/main/resources/db/migration/V1__init_schema.sql` 落地 14 张核心服务端表、复合索引、`CHECK (amount_cents > 0 AND amount_cents <= 99999999999)` 约束、`users` 纯邮箱部分唯一索引（`WHERE status = 'active'`）与可空 `password_hash`/`username`、以及 14 个 MyBatis-Flex 实体与枚举类（配完整 Javadoc），启动 `deploy/docker-compose.dev.yml` 后运行 Flyway 迁移与表约束集成测试验证建表与约束生效
+- [x] 1.2 编写 Flyway 迁移脚本 `server/src/main/resources/db/migration/V1__init_schema.sql` 落地 14 张核心服务端表、复合索引、`CHECK (amount_cents > 0 AND amount_cents <= 99999999999)` 约束、`users` 纯邮箱部分唯一索引（`WHERE status = 'active'`）与可空 `password_hash`/`username`、以及 14 个 MyBatis-Flex 实体与枚举类（配完整 Javadoc），启动 `deploy/docker-compose.dev.yml` 后运行 Flyway 迁移与表约束集成测试验证建表与约束生效
 - [ ] 1.3 实现统一响应信封 `ApiResponse<T>`、语义错误码枚举 `ErrorCode`、`BizException`、`GlobalExceptionHandler`（覆盖 Bean Validation 与业务/系统异常分级脱敏日志）、`UuidV7Utils`、`InputSanitizer`（镜像 `app/lib/utils/input_limits.dart` 的 Unicode 码点校验与清洗规则）、`OpenApiConfig` 与可控 `Clock` Bean，编写并跑通 `UuidV7Utils` 与 `InputSanitizer` 单元测试（含 Emoji 码点边界与控制字符清洗）
 
 ## 2. 纯邮箱账号认证、令牌版本安全与用户资料（M1）

@@ -6,13 +6,11 @@ spring:
     name: liangqian-server
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
-  # 统一 JSON 契约：UTC 时区、ISO 时间串、驼峰命名（与 Flutter 客户端契约一致）
+  # 统一 JSON 契约：UTC 时区、ISO 时间串（Jackson 3 默认）、驼峰命名（与 Flutter 客户端契约一致）
   jackson:
     time-zone: UTC
     default-property-inclusion: always
     property-naming-strategy: LOWER_CAMEL_CASE
-    serialization:
-      write-dates-as-timestamps: false
   servlet:
     multipart:
       max-file-size: 5MB

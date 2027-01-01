@@ -1,0 +1,39 @@
+# 两钱（LIANGQIAN）集成测试 Profile 配置
+# 独立测试库 liangqian_test，严禁污染本地开发库 liangqian
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/liangqian_test
+    username: root
+    password: 123
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    encoding: UTF-8
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+
+sa-token:
+  jwt-secret-key: liangqian-test-only-jwt-secret-key-please-change-in-production
+  is-log: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.liangqian.server: INFO
+    org.flywaydb: INFO
+
+liangqian:
+  email:
+    mode: stub
+  storage:
+    root-dir: ./target/test-storage
