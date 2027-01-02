@@ -5,6 +5,9 @@ import com.mybatisflex.core.BaseMapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.UUID;
 
 /**
  * 客户端操作幂等表 Mapper
@@ -32,4 +35,14 @@ public interface SyncClientOperationMapper extends BaseMapper<SyncClientOperatio
             ON CONFLICT (user_id, client_op_id) DO NOTHING
             """)
     int insertIfAbsent(@Param("entity") SyncClientOperation entity);
+
+    /**
+     * 判断当前用户是否已受理指定客户端操作 ID
+     *
+     * @param userId 用户 ID
+     * @param clientOpId 客户端幂等操作 ID
+     * @return 已存在时返回 true，否则返回 false
+     */
+    @Select("SELECT EXISTS (SELECT 1 FROM sync_client_operations WHERE user_id = #{userId} AND client_op_id = #{clientOpId})")
+    boolean existsByUserAndClientOpId(@Param("userId") UUID userId, @Param("clientOpId") String clientOpId);
 }

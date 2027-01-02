@@ -15,7 +15,7 @@
 ## 3. 统一同步网关、LWW 合并与 WebSocket 唤醒（M2）
 
 - [x] 3.1 实现核心 7 类同步实体的 MyBatis-Flex Mapper 与 PostgreSQL 原生 LWW Upsert / 游标原子递增 SQL（含 `budgets` 按 `(account_book_id, budget_scope_key)` LWW 合并、软删除墓碑防复活、名称无硬唯一约束、`account_book_event_cursor` 严格单调 `next_seq`），编写单元测试与 PG17 Mapper 测试验证并发 LWW 与时钟偏移钳制（超过 `+5min` 钳制至服务端 UTC 且不篡改 `occurred_at`）
-- [ ] 3.2 实现 `SyncService` 与 `SyncController` 的 `POST /api/v1/sync/push`：按 `(user_id, client_op_id)` 幂等去重、按 `accountBookId` 分桶独立事务、无权账本返回 `BOOK_ACCESS_REVOKED` 不阻塞同批其他账本、批内按依赖拓扑排序落库（`account_book -> category/payment_method/import_batch -> bill/budget -> bill_attachment`）、新账本自动创建 `owner` 成员与游标、以及 `IMPORT_BATCH_ROLLBACK` 原子软删关联账单与回写 `rolled_back_at`，编写 PG17 集成测试验证上述全部场景
+- [x] 3.2 实现 `SyncService` 与 `SyncController` 的 `POST /api/v1/sync/push`：按 `(user_id, client_op_id)` 幂等去重、按 `accountBookId` 分桶独立事务、无权账本返回 `BOOK_ACCESS_REVOKED` 不阻塞同批其他账本、批内按依赖拓扑排序落库（`account_book -> category/payment_method/import_batch -> bill/budget -> bill_attachment`）、新账本自动创建 `owner` 成员与游标、以及 `IMPORT_BATCH_ROLLBACK` 原子软删关联账单与回写 `rolled_back_at`，编写 PG17 集成测试验证上述全部场景
 - [ ] 3.3 实现 `GET /api/v1/sync/pull`（支持增量 `DELTA` 分页续拉、首次 `seq = 0` 或游标 `< min_available_seq` 自动降级 `SNAPSHOT` 并返回全量实体 + 关联 `media_assets` 元数据 + 含离场历史的 `members` 投影）及 `@Scheduled` 过期事件/幂等记录清理与 `min_available_seq` 推进任务，编写 PG17 集成测试验证增量续拉、低水位自动 Snapshot 降级与定时清理水位推进
 - [ ] 3.4 实现 `WS /ws/v1/sync`（`SyncWakeupWebSocketHandler` + JWT 握手鉴权 + 内存连接管理）并在 `push` 事务 `afterCommit` 后向同账本其他在线活跃成员广播仅含 `{type, accountBookId, latestSeq}` 的极简唤醒消息，编写 WebSocket 集成测试验证非法令牌拒连与提交后在线成员收到唤醒帧
 

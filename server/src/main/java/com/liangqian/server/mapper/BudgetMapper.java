@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,6 +50,54 @@ public interface BudgetMapper extends BaseMapper<Budget> {
             RETURNING *
             """)
     Budget upsertLwwReturning(@Param("entity") Budget entity);
+
+    /**
+     * 按主键与账本归属执行预算 LWW 软删除并返回胜出墓碑行
+     *
+     * @param accountBookId 所属账本 ID
+     * @param id 预算 ID
+     * @param deletedAt 软删除时间（UTC）
+     * @param updatedAt 本次操作的更新时间（UTC）
+     * @return 胜出的完整预算行，记录不存在、已删除或旧时间戳被忽略时返回 null
+     */
+    @Select("""
+            UPDATE budgets
+            SET deleted_at = #{deletedAt},
+                updated_at = GREATEST(updated_at, #{updatedAt})
+            WHERE account_book_id = #{accountBookId}
+              AND id = #{id}
+              AND deleted_at IS NULL
+              AND updated_at <= #{updatedAt}
+            RETURNING *
+            """)
+    Budget softDeleteLwwById(@Param("accountBookId") UUID accountBookId,
+                             @Param("id") UUID id,
+                             @Param("deletedAt") OffsetDateTime deletedAt,
+                             @Param("updatedAt") OffsetDateTime updatedAt);
+
+    /**
+     * 按账本与预算作用域键执行预算 LWW 软删除并返回胜出墓碑行
+     *
+     * @param accountBookId 所属账本 ID
+     * @param budgetScopeKey 预算作用域键（DEFAULT 或 YYYY-MM）
+     * @param deletedAt 软删除时间（UTC）
+     * @param updatedAt 本次操作的更新时间（UTC）
+     * @return 胜出的完整预算行，记录不存在、已删除或旧时间戳被忽略时返回 null
+     */
+    @Select("""
+            UPDATE budgets
+            SET deleted_at = #{deletedAt},
+                updated_at = GREATEST(updated_at, #{updatedAt})
+            WHERE account_book_id = #{accountBookId}
+              AND budget_scope_key = #{budgetScopeKey}
+              AND deleted_at IS NULL
+              AND updated_at <= #{updatedAt}
+            RETURNING *
+            """)
+    Budget softDeleteLwwByScope(@Param("accountBookId") UUID accountBookId,
+                                @Param("budgetScopeKey") String budgetScopeKey,
+                                @Param("deletedAt") OffsetDateTime deletedAt,
+                                @Param("updatedAt") OffsetDateTime updatedAt);
 
     /**
      * 按账本与预算作用域键查询预算

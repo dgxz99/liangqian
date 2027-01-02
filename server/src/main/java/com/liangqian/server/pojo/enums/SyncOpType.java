@@ -1,5 +1,7 @@
 package com.liangqian.server.pojo.enums;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
 
 /**
@@ -29,6 +31,40 @@ public enum SyncOpType implements DbEnum {
     SyncOpType(String dbValue, String label) {
         this.dbValue = dbValue;
         this.label = label;
+    }
+
+    /**
+     * 获取数据库与同步协议中使用的操作类型值
+     *
+     * @return 协议字符串值
+     */
+    @Override
+    @JsonValue
+    public String getDbValue() {
+        return dbValue;
+    }
+
+    /**
+     * 兼容枚举名与数据库值的大小写不敏感反序列化解析
+     *
+     * @param raw 请求 JSON 中的操作类型字符串
+     * @return 对应同步操作类型枚举
+     */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public static SyncOpType fromJson(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String normalized = raw.strip();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("同步操作类型不能为空");
+        }
+        for (SyncOpType item : values()) {
+            if (item.dbValue.equalsIgnoreCase(normalized) || item.name().equalsIgnoreCase(normalized)) {
+                return item;
+            }
+        }
+        throw new IllegalArgumentException("未知的同步操作类型: " + raw);
     }
 
     /**

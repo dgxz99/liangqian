@@ -1,7 +1,9 @@
 package com.liangqian.server.mapper;
 
 import com.liangqian.server.pojo.entity.AccountBookMember;
+import com.liangqian.server.pojo.enums.BookMemberStatus;
 import com.mybatisflex.core.BaseMapper;
+import com.mybatisflex.core.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -49,4 +51,31 @@ public interface AccountBookMemberMapper extends BaseMapper<AccountBookMember> {
      */
     @Update("UPDATE account_book_members SET status = 'removed', remove_reason = 'user_cancelled', updated_at = #{updatedAt} WHERE user_id = #{userId} AND status = 'active'")
     int removeAllActiveMembershipsForUserCancellation(@Param("userId") UUID userId, @Param("updatedAt") OffsetDateTime updatedAt);
+
+    /**
+     * 按账本与用户查询成员关系（包含已移出历史记录）
+     *
+     * @param accountBookId 账本 ID
+     * @param userId 用户 ID
+     * @return 成员关系记录，不存在时返回 null
+     */
+    default AccountBookMember findByBookAndUser(UUID accountBookId, UUID userId) {
+        return selectOneByQuery(QueryWrapper.create()
+                .eq("account_book_id", accountBookId)
+                .eq("user_id", userId));
+    }
+
+    /**
+     * 按账本与用户查询仍处于活跃状态的成员关系
+     *
+     * @param accountBookId 账本 ID
+     * @param userId 用户 ID
+     * @return 活跃成员关系记录，不存在或已移出时返回 null
+     */
+    default AccountBookMember findActiveByBookAndUser(UUID accountBookId, UUID userId) {
+        return selectOneByQuery(QueryWrapper.create()
+                .eq("account_book_id", accountBookId)
+                .eq("user_id", userId)
+                .eq("status", BookMemberStatus.ACTIVE.getDbValue()));
+    }
 }

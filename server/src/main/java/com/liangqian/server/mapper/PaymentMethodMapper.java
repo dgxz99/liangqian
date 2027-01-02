@@ -6,7 +6,9 @@ import com.mybatisflex.core.query.QueryWrapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,6 +56,29 @@ public interface PaymentMethodMapper extends BaseMapper<PaymentMethod> {
               AND payment_methods.updated_at <= EXCLUDED.updated_at
             """)
     int upsertLww(@Param("entity") PaymentMethod entity);
+
+    /**
+     * 按主键与账本归属执行支付方式 LWW 软删除写入墓碑
+     *
+     * @param id 支付方式 ID
+     * @param accountBookId 所属账本 ID
+     * @param deletedAt 软删除时间（UTC）
+     * @param updatedAt 本次操作的更新时间（UTC）
+     * @return 1 表示软删除生效，0 表示记录不存在、跨账本、已删除或旧时间戳被忽略
+     */
+    @Update("""
+            UPDATE payment_methods
+            SET deleted_at = #{deletedAt},
+                updated_at = GREATEST(updated_at, #{updatedAt})
+            WHERE id = #{id}
+              AND account_book_id = #{accountBookId}
+              AND deleted_at IS NULL
+              AND updated_at <= #{updatedAt}
+            """)
+    int softDeleteLww(@Param("id") UUID id,
+                      @Param("accountBookId") UUID accountBookId,
+                      @Param("deletedAt") OffsetDateTime deletedAt,
+                      @Param("updatedAt") OffsetDateTime updatedAt);
 
     /**
      * 查询账本下的全部支付方式（包含软删墓碑，由调用方按需过滤）

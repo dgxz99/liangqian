@@ -75,6 +75,29 @@ public interface BillMapper extends BaseMapper<Bill> {
     int upsertLww(@Param("entity") Bill entity);
 
     /**
+     * 按主键与账本归属执行账单 LWW 软删除写入墓碑
+     *
+     * @param id 账单 ID
+     * @param accountBookId 所属账本 ID
+     * @param deletedAt 软删除时间（UTC）
+     * @param updatedAt 本次操作的更新时间（UTC）
+     * @return 1 表示软删除生效，0 表示记录不存在、跨账本、已删除或旧时间戳被忽略
+     */
+    @Update("""
+            UPDATE bills
+            SET deleted_at = #{deletedAt},
+                updated_at = GREATEST(updated_at, #{updatedAt})
+            WHERE id = #{id}
+              AND account_book_id = #{accountBookId}
+              AND deleted_at IS NULL
+              AND updated_at <= #{updatedAt}
+            """)
+    int softDeleteLww(@Param("id") UUID id,
+                      @Param("accountBookId") UUID accountBookId,
+                      @Param("deletedAt") OffsetDateTime deletedAt,
+                      @Param("updatedAt") OffsetDateTime updatedAt);
+
+    /**
      * 按导入批次原子软删除账本下尚未删除的关联账单
      *
      * @param accountBookId 目标账本 ID

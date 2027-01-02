@@ -5,7 +5,9 @@ import com.mybatisflex.core.BaseMapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -51,6 +53,26 @@ public interface AccountBookMapper extends BaseMapper<AccountBook> {
             WHERE account_books.deleted_at IS NULL AND account_books.updated_at <= EXCLUDED.updated_at
             """)
     int upsertLww(@Param("entity") AccountBook entity);
+
+    /**
+     * 按主键执行账本 LWW 软删除写入墓碑
+     *
+     * @param id 账本 ID
+     * @param deletedAt 软删除时间（UTC）
+     * @param updatedAt 本次操作的更新时间（UTC）
+     * @return 1 表示软删除生效，0 表示记录不存在、已删除或旧时间戳被忽略
+     */
+    @Update("""
+            UPDATE account_books
+            SET deleted_at = #{deletedAt},
+                updated_at = GREATEST(updated_at, #{updatedAt})
+            WHERE id = #{id}
+              AND deleted_at IS NULL
+              AND updated_at <= #{updatedAt}
+            """)
+    int softDeleteLww(@Param("id") UUID id,
+                      @Param("deletedAt") OffsetDateTime deletedAt,
+                      @Param("updatedAt") OffsetDateTime updatedAt);
 
     /**
      * 按账本 ID 集合批量查询账本
